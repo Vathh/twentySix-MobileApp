@@ -80,15 +80,8 @@ const TrainingMatchSetup = ({ navigation, route }) => {
 
 	React.useEffect(() => {
 		if (!playersLoaded) return;
-		if (auth?.playerId && players.length === 0) {
-			const self = makeSelfTrainingPlayer(auth);
-			if (self) {
-				setPlayers([self]);
-				return;
-			}
-		}
 		savePersistedTrainingPlayers(players);
-	}, [players, playersLoaded, auth?.playerId, auth?.playerName]);
+	}, [players, playersLoaded]);
 
 	const isAlreadyInGame = (name) =>
 		players.some((p) => p.name.toLowerCase() === name.toLowerCase());
@@ -185,6 +178,17 @@ const TrainingMatchSetup = ({ navigation, route }) => {
 		setPlayers((prev) => prev.filter((p) => p.id !== id));
 	};
 
+	const selfAlreadyInList = players.some((p) => p.isSelf);
+	const addSelfPlayer = () => {
+		if (!auth?.playerId || selfAlreadyInList || players.length >= MAX_PLAYERS) {
+			return;
+		}
+		const self = makeSelfTrainingPlayer(auth);
+		if (self) {
+			setPlayers((prev) => [...prev, self]);
+		}
+	};
+
 	const shufflePlayerOrder = () => {
 		setPlayers((prev) => {
 			const arr = [...prev];
@@ -250,9 +254,16 @@ const TrainingMatchSetup = ({ navigation, route }) => {
 						: ''}
 				</Text>
 				{players.length < MAX_PLAYERS && (
-					<Pressable style={styles.addPlayerButton} onPress={openPlayerModal}>
-						<Text style={styles.addPlayerButtonText}>+ Dodaj gracza</Text>
-					</Pressable>
+					<View style={styles.addPlayerRow}>
+						<Pressable style={styles.addPlayerButton} onPress={openPlayerModal}>
+							<Text style={styles.addPlayerButtonText}>+ Dodaj gracza</Text>
+						</Pressable>
+						{auth?.playerId && !selfAlreadyInList ? (
+							<Pressable style={styles.addSelfButton} onPress={addSelfPlayer}>
+								<Text style={styles.addSelfButtonText}>+ Dodaj mnie</Text>
+							</Pressable>
+						) : null}
+					</View>
 				)}
 				{players.length >= MAX_PLAYERS && (
 					<Text style={styles.hintSmall}>
@@ -531,6 +542,12 @@ const styles = StyleSheet.create({
 		color: colors.textDim,
 		marginBottom: 10,
 	},
+	addPlayerRow: {
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		gap: 8,
+		marginBottom: 12,
+	},
 	addPlayerButton: {
 		flexDirection: 'row',
 		alignItems: 'center',
@@ -538,7 +555,6 @@ const styles = StyleSheet.create({
 		paddingVertical: 10,
 		paddingHorizontal: 16,
 		borderRadius: 8,
-		marginBottom: 12,
 		borderWidth: 2,
 		borderColor: colors.accent,
 		backgroundColor: 'transparent',
@@ -546,6 +562,22 @@ const styles = StyleSheet.create({
 	addPlayerButtonText: {
 		fontSize: 16,
 		color: colors.accent,
+		fontWeight: 'bold',
+	},
+	addSelfButton: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'center',
+		paddingVertical: 10,
+		paddingHorizontal: 16,
+		borderRadius: 8,
+		borderWidth: 2,
+		borderColor: colors.border,
+		backgroundColor: 'transparent',
+	},
+	addSelfButtonText: {
+		fontSize: 16,
+		color: colors.textSecondary,
 		fontWeight: 'bold',
 	},
 	emptyPlayersBox: {

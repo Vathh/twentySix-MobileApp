@@ -747,7 +747,6 @@ const Counter = ({
                 <Text style={styles.multiPlayerName} numberOfLines={1}>{p?.name ?? 'Gracz'}</Text>
                 <Text style={styles.multiDarts}>({st?.dartsThrown ?? 0})</Text>
               </View>
-              {renderVisitDartsColumn(i)}
               <View style={styles.multiRowCenter}>
                 {renderLocalVisitRemaining(i, 'multi')}
                 <TickingScore
@@ -757,6 +756,17 @@ const Counter = ({
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
                 />
+                {(() => {
+                  const lastScore = lastCompletedVisitScore(i);
+                  if (lastScore == null) {
+                    return <View style={styles.multiLastVisitSpacer} />;
+                  }
+                  return (
+                    <Text style={styles.multiLastVisit} numberOfLines={1}>
+                      {String(lastScore)}
+                    </Text>
+                  );
+                })()}
                 <Text style={styles.multiLegs}>
                   {matchScoreForDisplay(st, format)} {unitLabel}
                   {multiSet ? ` · ${legScoreInSetForDisplay(st)} legi` : ''}
@@ -1205,6 +1215,17 @@ const styles = StyleSheet.create({
     fontSize: boostedSize(36, 0.7),
     color: colors.textMuted,
     fontWeight: 'bold',
+  },
+  multiLastVisit: {
+    marginTop: 2,
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: '700',
+    minHeight: 18,
+  },
+  multiLastVisitSpacer: {
+    marginTop: 2,
+    minHeight: 18,
   },
   multiLegs: {
     color: colors.text,

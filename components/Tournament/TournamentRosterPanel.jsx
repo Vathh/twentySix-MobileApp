@@ -173,37 +173,60 @@ const TournamentRosterPanel = ({ tournamentId, navigation }) => {
 						Brak uczestników. Użyj sekcji poniżej, aby wysłać zaproszenia lub dodać gości.
 					</Text>
 				) : (
-					<View style={styles.chips}>
+					<View style={styles.peopleList}>
 						{participants.map((person) => {
 							const key = `${person.kind}-${person.invitationId || person.playerId}`;
+							const canOpenProfile = person.kind !== 'guest' && person.playerId;
 							return (
-								<View key={key} style={styles.chip}>
-									<Text style={styles.chipText}>
-										{person.name}
-										{person.kind === 'guest' ? '  gość' : ''}
-									</Text>
+								<View key={key} style={styles.peopleRow}>
 									<Pressable
-										accessibilityLabel="Usuń z turnieju"
-										hitSlop={6}
-										disabled={busy === key}
+										style={styles.peopleNamePress}
+										disabled={!canOpenProfile}
 										onPress={() => {
-											if (person.kind === 'guest') {
-												void run(key, () => removeTournamentGuest(
-													auth?.accessToken,
-													tournamentId,
-													person.playerId,
-												));
-												return;
-											}
-											void run(key, () => removeTournamentParticipant(
-												auth?.accessToken,
-												tournamentId,
-												person.invitationId,
-											));
+											if (!canOpenProfile) return;
+											navigation.navigate('PlayerProfile', {
+												playerId: person.playerId,
+												name: person.name,
+											});
 										}}
 									>
-										<Text style={styles.remove}>×</Text>
+										<Text
+											style={[
+												styles.peopleName,
+												canOpenProfile && styles.peopleNameLink,
+											]}
+											numberOfLines={1}
+										>
+											{person.name}
+										</Text>
 									</Pressable>
+									<View style={styles.peopleAside}>
+										{person.kind === 'guest' ? (
+											<Text style={styles.guestTag}>gość</Text>
+										) : null}
+										<Pressable
+											accessibilityLabel="Usuń z turnieju"
+											hitSlop={6}
+											disabled={busy === key}
+											onPress={() => {
+												if (person.kind === 'guest') {
+													void run(key, () => removeTournamentGuest(
+														auth?.accessToken,
+														tournamentId,
+														person.playerId,
+													));
+													return;
+												}
+												void run(key, () => removeTournamentParticipant(
+													auth?.accessToken,
+													tournamentId,
+													person.invitationId,
+												));
+											}}
+										>
+											<Text style={styles.remove}>×</Text>
+										</Pressable>
+									</View>
 								</View>
 							);
 						})}
@@ -419,7 +442,7 @@ const TournamentRosterPanel = ({ tournamentId, navigation }) => {
 					</>
 				) : null}
 
-				{setup.hasSeason ? (
+				{setup.hasOrganizationRoster ? (
 					<View style={styles.seasonBlock}>
 						<View style={styles.tabs}>
 							<Pressable
@@ -621,6 +644,29 @@ const styles = StyleSheet.create({
 		paddingVertical: 8,
 	},
 	miniText: { color: colors.text, fontWeight: '700' },
+	peopleList: { marginTop: 12, gap: 4 },
+	peopleRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		gap: 8,
+		paddingVertical: 6,
+		paddingHorizontal: 10,
+		borderRadius: 8,
+		borderWidth: 1,
+		borderColor: colors.border,
+		backgroundColor: colors.bgElevated,
+	},
+	peopleNamePress: { flex: 1, minWidth: 0 },
+	peopleName: { color: colors.textSecondary, fontSize: 14 },
+	peopleNameLink: { color: colors.text, fontWeight: '600' },
+	peopleAside: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+	guestTag: {
+		color: colors.accent,
+		fontSize: 11,
+		fontWeight: '700',
+		textTransform: 'uppercase',
+	},
 	chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
 	chip: {
 		flexDirection: 'row',

@@ -338,6 +338,7 @@ const TournamentDetailScreen = ({ navigation, route }) => {
 							join={data?.join}
 							busy={joinBusy}
 							onApply={applyJoin}
+							onPlayerPress={openPlayer}
 						/>
 					) : null}
 

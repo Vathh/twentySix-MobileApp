@@ -73,12 +73,33 @@ function buildIntroHtml(svgXml, introWidthPx) {
 
 function fallbackLogotypRect(insets) {
 	const logoHeight = scaleSize(HEADER_LOGO_HEIGHT);
+	// Native stack header content ~44–56 px pod status barem; logo jest wyśrodkowane w tym pasie.
+	const headerContentHeight = scaleSize(44);
+	const y = insets.top + Math.max(0, (headerContentHeight - logoHeight) / 2);
 	return {
 		x: scaleSize(16),
-		y: insets.top,
+		y,
 		width: scaleSize(HEADER_LOGOTYP_WIDTH),
 		height: logoHeight,
 	};
+}
+
+function isPlausibleHeaderTarget(rect, insetsTop) {
+	if (!rect) {
+		return false;
+	}
+	const { x, y, width, height } = rect;
+	if (!(width > 0) || !(height > 0)) {
+		return false;
+	}
+	if (!Number.isFinite(x) || !Number.isFinite(y)) {
+		return false;
+	}
+	// Ujemne / „nad ekranem” albo poniżej realistycznego headera = zły pomiar.
+	if (y < insetsTop - 8 || y > insetsTop + scaleSize(72)) {
+		return false;
+	}
+	return true;
 }
 
 function contentRectForIntro(introBox, windowWidth, windowHeight) {
@@ -224,16 +245,19 @@ const AppIntro = ({ onDrawComplete, onFlyComplete }) => {
 		requestHeaderLogoMeasure?.();
 
 		let settleTimer = null;
-		const waitMs = headerTarget || headerTargetRef.current ? 120 : HEADER_WAIT_MS;
+		const measured = isPlausibleHeaderTarget(headerTargetRef.current, insets.top)
+			? headerTargetRef.current
+			: null;
+		const waitMs = measured ? 120 : HEADER_WAIT_MS;
 		const timer = setTimeout(() => {
 			requestHeaderLogoMeasure?.();
 			// measureInWindow/measureLayout są async — daj im domknąć publish.
 			settleTimer = setTimeout(() => {
-				launch(
-					headerTargetRef.current ||
-						fallbackLogotypRect({ top: insets.top }),
-				);
-			}, 64);
+				const latest = isPlausibleHeaderTarget(headerTargetRef.current, insets.top)
+					? headerTargetRef.current
+					: null;
+				launch(latest || fallbackLogotypRect({ top: insets.top }));
+			}, 96);
 		}, waitMs);
 		return () => {
 			clearTimeout(timer);

@@ -14,6 +14,7 @@ import {
 	currentTarget,
 	recordOutcome,
 	startClockSession,
+	targetLabel,
 	undoDart,
 } from '../../helpers/training/clockExercise';
 import {
@@ -1340,6 +1341,9 @@ const TrainingExerciseScreen = ({ navigation, route, planHost = null }) => {
 							windowStart={visit.windowStart}
 							activeOffset={visit.activeOffset}
 							doubles={isDoublesClock(session)}
+							formatLabel={singles
+								? (target) => target?.aim ?? targetLabel(target)
+								: undefined}
 						/>
 						<Text style={styles.dartLabel} accessibilityRole="text">{dartLabel}</Text>
 						{isDoublesClock(session) && currentTarget(session)?.kind === 'bull' ? (

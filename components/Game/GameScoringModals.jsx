@@ -30,9 +30,20 @@ export default function GameScoringModals({
 	onUndoLastVisit,
 	lossThresholdNotice = null,
 	onDismissLossThreshold,
+	bullFirstThrowerIndex = 0,
 }) {
 	const insets = useSafeAreaInsets();
 	const selectingOpenerRef = useRef(false);
+	const bullPlayers = (() => {
+		const list = players.slice(0, playerCount).map((player, index) => ({ player, index }));
+		const first = ((Number(bullFirstThrowerIndex) % Math.max(playerCount, 1)) + Math.max(playerCount, 1))
+			% Math.max(playerCount, 1);
+		return [...list].sort((a, b) => {
+			if (a.index === first) return -1;
+			if (b.index === first) return 1;
+			return a.index - b.index;
+		});
+	})();
 
 	useEffect(() => {
 		if (!isOpenerModalVisible) {
@@ -142,19 +153,17 @@ export default function GameScoringModals({
 					</Text>
 					{canResolveBullOff ? (
 						<>
-							<View
-								style={[
-									styles.modalBtnsContainer,
-									playerCount > 2 && styles.modalBtnsWrap,
-								]}
-							>
-								{players.slice(0, playerCount).map((p, i) => (
+							<View style={styles.bullBtnsColumn}>
+								{bullPlayers.map(({ player: p, index: i }, order) => (
 									<Pressable
 										key={p?.playerId ?? i}
-										style={[styles.modalBtn, scoringBusy && styles.countBtnDisabled]}
+										style={[styles.bullModalBtn, scoringBusy && styles.countBtnDisabled]}
 										disabled={scoringBusy}
 										onPress={() => onSelectBullOffWinner?.(i)}
 									>
+										<Text style={styles.bullOrderLabel}>
+											{order === 0 ? '1. rzut do bulla' : `${order + 1}. rzut do bulla`}
+										</Text>
 										<Text style={styles.modalBtnText} numberOfLines={1}>
 											{p?.name ?? 'Gracz'}
 										</Text>
@@ -229,6 +238,28 @@ const styles = StyleSheet.create({
 		borderColor: colors.borderMuted,
 		justifyContent: 'center',
 		alignItems: 'center',
+	},
+	bullBtnsColumn: {
+		width: '100%',
+		paddingHorizontal: 50,
+		gap: 12,
+		alignItems: 'stretch',
+	},
+	bullModalBtn: {
+		borderRadius: 10,
+		borderWidth: 2,
+		borderColor: colors.borderMuted,
+		justifyContent: 'center',
+		alignItems: 'center',
+		paddingVertical: 4,
+	},
+	bullOrderLabel: {
+		color: colors.accent,
+		fontSize: 12,
+		fontWeight: '700',
+		marginTop: 8,
+		textTransform: 'uppercase',
+		letterSpacing: 0.4,
 	},
 	qfModalBtn: {
 		marginTop: 30,

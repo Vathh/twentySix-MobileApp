@@ -673,12 +673,15 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 		gameAborted,
 	});
 
+	const scoringBusyRef = useRef(false);
 	const beginScoringBusy = useCallback((label = 'Zapisywanie wyniku…') => {
+		scoringBusyRef.current = true;
 		setScoringBusyLabel(label);
 		setScoringBusy(true);
 	}, []);
 
 	const endScoringBusy = useCallback(() => {
+		scoringBusyRef.current = false;
 		setScoringBusy(false);
 		setScoringBusyLabel('Zapisywanie wyniku…');
 	}, []);
@@ -850,7 +853,7 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 	const finishOfflinePerDartVisit = offlineVisit.finishOfflinePerDartVisit;
 
 	const handleDartSubmit = async (points, roundTotal, isLastDart, dartIndex, dartLabel) => {
-		if (gameClosed || !counterCanInput) {
+		if (gameClosed || !counterCanInput || scoringBusyRef.current || okHandlingRef.current) {
 			return 'ended';
 		}
 
@@ -1048,6 +1051,7 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 
 	const submitSumVisitScore = (score, { fromRemaining = false } = {}) => {
 		if (gameClosed) return;
+		if (okHandlingRef.current) return;
 		if (
 			typeof score !== 'number' ||
 			!Number.isFinite(score) ||
@@ -1064,9 +1068,11 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 			});
 			return;
 		}
+		okHandlingRef.current = true;
 		try {
 			offlineVisit.handleOfflineSumVisit();
 		} finally {
+			okHandlingRef.current = false;
 			visitScoreOverrideRef.current = null;
 		}
 	};
@@ -1384,6 +1390,7 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 				onUndoLastVisit={handleBullOffUndo}
 				lossThresholdNotice={lossThresholdNotice}
 				onDismissLossThreshold={dismissLossThresholdNotice}
+				bullFirstThrowerIndex={legOpenerIndexRef.current}
 			/>
 
 			<GameFinishedModal {...finishedModalProps} />

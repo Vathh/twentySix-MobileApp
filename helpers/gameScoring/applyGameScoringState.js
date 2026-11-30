@@ -55,12 +55,10 @@ function buildH2hPlayerSync(sp, openLegVisits, startingScore) {
 
 function buildFfaPlayerSync(sp, visits, startingScore) {
 	const spId = pid(sp.playerId);
-	const playerVisits = visits.filter(
-		(v) => pid(v.playerId) === spId && !v.bust,
-	);
-	const partialVisit = playerVisits.find((v) => !isVisitComplete(v));
-	const completeVisits = playerVisits.filter(isVisitComplete);
-	const currentLegScores = completeVisits.map((v) => v.score);
+	const playerVisits = visits.filter((v) => pid(v.playerId) === spId);
+	const partialVisit = playerVisits.find((v) => !isVisitComplete(v) && !v.bust);
+	const completeVisits = playerVisits.filter((v) => isVisitComplete(v) || v.bust);
+	const currentLegScores = completeVisits.map((v) => (v.bust ? 'Bust' : v.score));
 	const dartsThrown = playerVisits.reduce(
 		(sum, v) => sum + (v.dartsInVisit ?? 3),
 		0,

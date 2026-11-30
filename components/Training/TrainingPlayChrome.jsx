@@ -20,7 +20,8 @@ export default function TrainingPlayChrome({
 	onAbortConfirm,
 	abortConfirmLabel,
 }) {
-	const showHeader = !hideHeader && (title || timer);
+	const showTitle = !hideHeader && Boolean(title || subtitle);
+	const showHeader = showTitle || Boolean(timer);
 
 	return (
 		<View style={styles.screen}>
@@ -29,19 +30,23 @@ export default function TrainingPlayChrome({
 					style={styles.header}
 					accessibilityRole="header"
 					accessibilityLabel={
-						title
+						showTitle && title
 							? (subtitle ? `${title}, ${subtitle}` : title)
 							: undefined
 					}
 				>
-					<View style={styles.headerCopy}>
-						{title ? (
-							<Text style={styles.title} numberOfLines={2}>{title}</Text>
-						) : null}
-						{subtitle ? (
-							<Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
-						) : null}
-					</View>
+					{showTitle ? (
+						<View style={styles.headerCopy}>
+							{title ? (
+								<Text style={styles.title} numberOfLines={2}>{title}</Text>
+							) : null}
+							{subtitle ? (
+								<Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+							) : null}
+						</View>
+					) : (
+						<View style={styles.headerCopy} />
+					)}
 					{timer ? <View style={styles.timerSlot}>{timer}</View> : null}
 				</View>
 			) : null}

@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
 		color: colors.successBright,
 	},
 	lost: {
-		color: colors.textMuted,
+		color: colors.danger,
 	},
 	score: {
 		color: colors.textSecondary,

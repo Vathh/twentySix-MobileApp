@@ -240,10 +240,16 @@ export function createOnlineVisitFlow(deps) {
 		});
 
 	const handleOnlineOkBtn = async () => {
+		// Sync lock — React `scoringBusy` ustawia się za późno na double-tap.
+		if (okHandlingRef.current) {
+			return;
+		}
+		okHandlingRef.current = true;
 		beginScoringBusy();
 		try {
 			await submitOnlineVisitCore(getCurrentResult());
 		} finally {
+			okHandlingRef.current = false;
 			endScoringBusy();
 		}
 	};

@@ -5,7 +5,7 @@ import { colors } from '../../theme/colors';
 /**
  * Widok gracza na zaplanowanym turnieju — ten sam układ co strona turnieju na webie.
  */
-export default function TournamentPublicRoster({ roster, join, busy, onApply }) {
+export default function TournamentPublicRoster({ roster, join, busy, onApply, onPlayerPress }) {
 	const count = roster?.participantCount ?? 0;
 	const minPlayers = roster?.minPlayers ?? 4;
 	const ready = count >= minPlayers;
@@ -26,15 +26,29 @@ export default function TournamentPublicRoster({ roster, join, busy, onApply }) 
 				{participants.length === 0 ? (
 					<Text style={styles.empty}>Jeszcze nikt nie jest w składzie.</Text>
 				) : (
-					<View style={styles.chips}>
-						{participants.map((person) => (
-							<View key={`${person.kind}-${person.name}`} style={styles.chip}>
-								<Text style={styles.chipText}>
-									{person.name}
-									{person.kind === 'guest' ? '  gość' : ''}
-								</Text>
-							</View>
-						))}
+					<View style={styles.peopleList}>
+						{participants.map((person) => {
+							const canOpen = person.kind !== 'guest' && person.playerId && onPlayerPress;
+							return (
+								<View key={`${person.kind}-${person.playerId || person.name}`} style={styles.peopleRow}>
+									<Pressable
+										style={styles.peopleNamePress}
+										disabled={!canOpen}
+										onPress={() => onPlayerPress?.(person.playerId, person.name)}
+									>
+										<Text
+											style={[styles.peopleName, canOpen && styles.peopleNameLink]}
+											numberOfLines={1}
+										>
+											{person.name}
+										</Text>
+									</Pressable>
+									{person.kind === 'guest' ? (
+										<Text style={styles.guestTag}>gość</Text>
+									) : null}
+								</View>
+							);
+						})}
 					</View>
 				)}
 			</View>
@@ -94,6 +108,28 @@ const styles = StyleSheet.create({
 	badgeShort: {
 		backgroundColor: colors.accentSoft,
 		color: colors.accent,
+	},
+	peopleList: { marginTop: 12, gap: 4 },
+	peopleRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		gap: 8,
+		paddingVertical: 6,
+		paddingHorizontal: 10,
+		borderRadius: 8,
+		borderWidth: 1,
+		borderColor: colors.border,
+		backgroundColor: colors.bg,
+	},
+	peopleNamePress: { flex: 1, minWidth: 0 },
+	peopleName: { color: colors.textSecondary, fontSize: 14 },
+	peopleNameLink: { color: colors.text, fontWeight: '600' },
+	guestTag: {
+		color: colors.accent,
+		fontSize: 11,
+		fontWeight: '700',
+		textTransform: 'uppercase',
 	},
 	hint: {
 		marginTop: 8,
