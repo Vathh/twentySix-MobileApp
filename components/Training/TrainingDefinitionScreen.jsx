@@ -305,7 +305,7 @@ const TrainingDefinitionScreen = ({ navigation, route }) => {
 	const showImage = Boolean(item?.imageUrl) && !imageFailed;
 	const isPlan = item?.kind === 'plan';
 	const planItems = Array.isArray(item?.items) ? item.items : [];
-	const scoreInput = Boolean(item && (canPlayCatch20(item) || canPlayCheckout41(item) || canPlayScoring65(item)));
+	const scoreInput = Boolean(item && (canPlayCatch20(item) || canPlayScoring65(item)));
 	const libraryGuide = libraryInstructionsFor(item, {
 		clockVariant,
 		dartVariant,

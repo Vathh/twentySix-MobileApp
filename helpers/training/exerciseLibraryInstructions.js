@@ -191,9 +191,10 @@ const SINGLES = {
 const CHECKOUT_41 = {
 	goal: 'Poprawa skuteczności na niskich checkoutach z rozmianą',
 	how: [
-		'Start od 41. Na każdą wartość masz najwyżej 3 lotki (jedna wizyta).',
+		'Wpisywanie tylko lotka po lotce. Start od 41. Na każdą wartość masz najwyżej 3 lotki (jedna wizyta).',
 		'Zamknięcie jak w X01: dokładnie zero, ostatnia lotka w Double. Bust nie zamyka i kończy wizytę.',
-		'Sukces: wchodzisz o jeden w górę. Porażka: schodzisz o jeden, nie niżej niż 41.',
+		'Sukces: wchodzisz o jeden w górę. Porażka: schodzisz o jeden, nie niżej niż aktualny checkpoint.',
+		'Zamknięcie w jednej lub dwóch lotkach podnosi checkpoint (minimum) o 1 — potem nie spadniesz poniżej tej wartości.',
 		'Niedokończona wizyta na końcu czasu nie zamyka i nie wchodzi do wyniku.',
 	],
 	scoring: [

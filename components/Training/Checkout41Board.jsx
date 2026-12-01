@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import TrainingPressable from './TrainingPressable';
-import {
-	INPUT_PER_DART,
-	dartFromPad,
-} from '../../helpers/training/checkout41Exercise';
+import { dartFromPad } from '../../helpers/training/checkout41Exercise';
 import { colors } from '../../theme/colors';
 import TickingScore from '../Game/TickingScore';
 import Checkout41Reel from './Checkout41Reel';
@@ -18,17 +15,13 @@ const NUMBER_ROWS = [
 
 export default function Checkout41Board({
 	view,
-	inputMode,
 	disabled,
 	undoDisabled,
 	onDart,
-	onCheck,
-	onFail,
 	onUndo,
 	onAbort,
 }) {
 	const [modifier, setModifier] = useState(null);
-	const perDart = inputMode === INPUT_PER_DART;
 
 	const throwDart = (baseValue) => {
 		const dart = dartFromPad(baseValue, modifier);
@@ -42,67 +35,28 @@ export default function Checkout41Board({
 	return (
 		<View>
 			<Checkout41Reel checkout={view.checkout} />
-			{perDart ? (
-				<>
-					<TickingScore
-						value={view.remaining}
-						animateUp
-						style={styles.remaining}
-						accessibilityRole="text"
-						accessibilityLabel={`Licznik ${view.remaining}`}
-					/>
-					<Text
-						style={styles.thrown}
-						accessibilityElementsHidden={view.openLabels.length === 0}
-					>
-						{view.openLabels.join('  ')}
-					</Text>
-					<Text style={styles.dart} accessibilityRole="text">{`Lotka nr ${view.dartsInVisit + 1}`}</Text>
-					<DartPad
-						modifier={modifier}
-						disabled={disabled}
-						onModifier={setModifier}
-						onDart={throwDart}
-						onUndo={onUndo}
-						undoDisabled={undoDisabled || disabled}
-					/>
-				</>
-			) : (
-				<>
-					<Text style={styles.instruction} accessibilityRole="text">
-						Zamknij wskazany checkout w trzech lotkach
-					</Text>
-					<View style={styles.outcomeRow}>
-						<TrainingPressable
-							accessibilityRole="button"
-							accessibilityLabel="Fail"
-							disabled={disabled}
-							onPress={onFail}
-							style={[styles.outcome, styles.fail, disabled && styles.disabled]}
-						>
-							<Text style={styles.outcomeText}>Fail</Text>
-						</TrainingPressable>
-						<TrainingPressable
-							accessibilityRole="button"
-							accessibilityLabel="Check"
-							disabled={disabled}
-							onPress={onCheck}
-							style={[styles.outcome, styles.check, disabled && styles.disabled]}
-						>
-							<Text style={styles.checkText}>Check</Text>
-						</TrainingPressable>
-					</View>
-					<TrainingPressable
-						accessibilityRole="button"
-						accessibilityLabel="Cofnij"
-						disabled={undoDisabled || disabled}
-						onPress={onUndo}
-						style={[styles.undoSum, (undoDisabled || disabled) && styles.disabled]}
-					>
-						<Text style={styles.outcomeText}>Cofnij</Text>
-					</TrainingPressable>
-				</>
-			)}
+			<TickingScore
+				value={view.remaining}
+				animateUp
+				style={styles.remaining}
+				accessibilityRole="text"
+				accessibilityLabel={`Licznik ${view.remaining}`}
+			/>
+			<Text
+				style={styles.thrown}
+				accessibilityElementsHidden={view.openLabels.length === 0}
+			>
+				{view.openLabels.join('  ')}
+			</Text>
+			<Text style={styles.dart} accessibilityRole="text">{`Lotka nr ${view.dartsInVisit + 1}`}</Text>
+			<DartPad
+				modifier={modifier}
+				disabled={disabled}
+				onModifier={setModifier}
+				onDart={throwDart}
+				onUndo={onUndo}
+				undoDisabled={undoDisabled || disabled}
+			/>
 			{onAbort ? (
 				<TrainingPressable
 					accessibilityRole="button"
@@ -217,54 +171,6 @@ const styles = StyleSheet.create({
 		fontSize: 20,
 		fontWeight: '700',
 	},
-	instruction: {
-		textAlign: 'center',
-		marginTop: 8,
-		marginBottom: 20,
-		color: colors.textSecondary,
-		fontSize: 15,
-		lineHeight: 22,
-	},
-	outcomeRow: {
-		flexDirection: 'row',
-		gap: 12,
-		marginBottom: 12,
-	},
-	undoSum: {
-		minHeight: 48,
-		borderRadius: 12,
-		borderWidth: 1,
-		borderColor: colors.border,
-		backgroundColor: colors.bgElevated,
-		alignItems: 'center',
-		justifyContent: 'center',
-		marginBottom: 8,
-	},
-	outcome: {
-		flex: 1,
-		minHeight: 64,
-		borderRadius: 12,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	fail: {
-		borderWidth: 1,
-		borderColor: colors.borderStrong,
-		backgroundColor: colors.bgElevated,
-	},
-	check: {
-		backgroundColor: colors.accent,
-	},
-	outcomeText: {
-		color: colors.text,
-		fontSize: 20,
-		fontWeight: '700',
-	},
-	checkText: {
-		color: colors.onAccent,
-		fontSize: 20,
-		fontWeight: '700',
-	},
 	row: {
 		flexDirection: 'row',
 		gap: 8,
@@ -316,6 +222,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'center',
 		paddingHorizontal: 12,
+		marginTop: 8,
 	},
 	ghostText: {
 		color: colors.textMuted,

@@ -65,9 +65,7 @@ import {
 	checkout41Completion,
 	checkout41View,
 	expireCheckout41,
-	recordCheckout41Check,
 	recordCheckout41Dart,
-	recordCheckout41Fail,
 	startCheckout41Session,
 	undoCheckout41,
 } from '../../helpers/training/checkout41Exercise';
@@ -447,7 +445,7 @@ function startSession(definition, inputMode, variant) {
 		return startCatch20Session(definition, clientSessionId, Date.now(), inputMode);
 	}
 	if (canPlayCheckout41(definition)) {
-		return startCheckout41Session(definition, clientSessionId, Date.now(), inputMode);
+		return startCheckout41Session(definition, clientSessionId, Date.now());
 	}
 	if (canPlayCheckoutBull81(definition)) {
 		return startCheckoutBull81Session(definition, clientSessionId);
@@ -1106,7 +1104,6 @@ const TrainingExerciseScreen = ({ navigation, route, planHost = null }) => {
 				{playing && checkout41 ? (
 					<Checkout41Board
 						view={checkout41}
-						inputMode={session.inputMode}
 						disabled={boardDisabled}
 						undoDisabled={session.actions.length === 0}
 						onDart={(dart) => {
@@ -1115,22 +1112,6 @@ const TrainingExerciseScreen = ({ navigation, route, planHost = null }) => {
 								return;
 							}
 							applySession(recordCheckout41Dart(current, dart));
-						}}
-						onCheck={() => {
-							const current = sessionRef.current;
-							if (!current || current.status !== 'playing' || prompt) {
-								return;
-							}
-							playSuccessShort();
-							applySession(recordCheckout41Check(current), { skipVisitClick: true });
-						}}
-						onFail={() => {
-							const current = sessionRef.current;
-							if (!current || current.status !== 'playing' || prompt) {
-								return;
-							}
-							playFailShort();
-							applySession(recordCheckout41Fail(current), { skipVisitClick: true });
 						}}
 						onUndo={undo}
 					/>

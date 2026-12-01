@@ -1,18 +1,17 @@
 /**
- * Checkout 41+. Jedna wizyta (max 3 lotki) na wartość. Sukces +1, porażka -1 (nie poniżej 41).
- * Tryb sumy: Fail / Check bez wpisywania punktów. Tryb lotek: klawiatura X01 + skuteczność dubli.
+ * Checkout 41+. Tylko per-dart. Jedna wizyta (max 3 lotki) na wartość.
+ * Sukces +1. Porażka -1, nie poniżej floor. Zamknięcie w 1–2 lotkach: floor += 1.
  */
 
 import {
 	dartFromPad,
 	doubleTarget,
 	INPUT_PER_DART,
-	INPUT_SUM,
 	VISIT_SIZE,
 } from './catch20Exercise.js';
 import { evaluatePerDartVisitAfterDart } from '../perDartVisitRules.js';
 
-export { dartFromPad, doubleTarget, INPUT_PER_DART, INPUT_SUM };
+export { dartFromPad, doubleTarget, INPUT_PER_DART };
 export const CHECKOUT_41_MECHANIC = 'checkout_41';
 export const CHECKOUT_41_FIRST = 41;
 export const DEFAULT_DURATION_MS = 600000;
@@ -34,8 +33,9 @@ export function checkout41DurationMs(definition) {
 	return DEFAULT_DURATION_MS;
 }
 
-export function checkout41InputMode(mode) {
-	return mode === INPUT_PER_DART ? INPUT_PER_DART : INPUT_SUM;
+/** Ćwiczenie dopuszcza wyłącznie wpisywanie lotka po lotce. */
+export function checkout41InputMode() {
+	return INPUT_PER_DART;
 }
 
 /** Wynik z najwyższego zamkniętego checkoutu. Brak zamknięcia to 0. */
@@ -49,14 +49,14 @@ export function checkout41ScoreFromHighest(highest) {
 	return 46 + (highest - 50) * 7;
 }
 
-export function startCheckout41Session(definition, clientSessionId, now = Date.now(), inputMode = INPUT_SUM) {
+export function startCheckout41Session(definition, clientSessionId, now = Date.now()) {
 	const durationMs = checkout41DurationMs(definition);
 	return {
 		clientSessionId,
 		exerciseKey: definition.exerciseKey,
 		name: definition.name,
 		status: 'playing',
-		inputMode: checkout41InputMode(inputMode),
+		inputMode: checkout41InputMode(),
 		actions: [],
 		durationMs,
 		endsAt: now + durationMs,
@@ -66,6 +66,7 @@ export function startCheckout41Session(definition, clientSessionId, now = Date.n
 function blankView() {
 	return {
 		checkout: CHECKOUT_41_FIRST,
+		floor: CHECKOUT_41_FIRST,
 		remaining: CHECKOUT_41_FIRST,
 		visitStart: CHECKOUT_41_FIRST,
 		dartsInVisit: 0,
@@ -88,63 +89,58 @@ function resetVisit(state) {
 	state.dartsInVisit = 0;
 	state.openLabels = [];
 	state.carousel = {
-		left: state.checkout > CHECKOUT_41_FIRST ? state.checkout - 1 : null,
+		left: state.checkout > state.floor ? state.checkout - 1 : null,
 		center: state.checkout,
 		right: state.checkout + 1,
 	};
 }
 
-function succeed(state) {
+function succeed(state, dartsUsed) {
 	state.checkoutAttempts += 1;
 	state.checkoutsClosed += 1;
 	state.highest = state.highest == null
 		? state.checkout
 		: Math.max(state.highest, state.checkout);
+	if (Number.isInteger(dartsUsed) && dartsUsed <= 2) {
+		state.floor += 1;
+	}
 	state.checkout += 1;
 	resetVisit(state);
 }
 
 function fail(state) {
 	state.checkoutAttempts += 1;
-	state.checkout = Math.max(CHECKOUT_41_FIRST, state.checkout - 1);
+	state.checkout = Math.max(state.floor, state.checkout - 1);
 	resetVisit(state);
 }
 
 export function checkout41View(session) {
 	const state = blankView();
-	const perDart = session?.inputMode === INPUT_PER_DART;
 	for (const action of session?.actions ?? []) {
-		if (action?.kind === 'check') {
-			succeed(state);
+		if (action?.kind !== 'dart') {
 			continue;
 		}
-		if (action?.kind === 'fail') {
+		const target = doubleTarget(state.remaining);
+		if (target) {
+			state.doubles.push({
+				number: target,
+				hit: action.label === `D${target}`,
+			});
+		}
+		const outcome = evaluatePerDartVisitAfterDart(state.remaining, action.points, action.label);
+		if (outcome.checkout) {
+			succeed(state, state.dartsInVisit + 1);
+			continue;
+		}
+		if (outcome.bust) {
 			fail(state);
 			continue;
 		}
-		if (action?.kind === 'dart') {
-			const target = doubleTarget(state.remaining);
-			if (perDart && target) {
-				state.doubles.push({
-					number: target,
-					hit: action.label === `D${target}`,
-				});
-			}
-			const outcome = evaluatePerDartVisitAfterDart(state.remaining, action.points, action.label);
-			if (outcome.checkout) {
-				succeed(state);
-				continue;
-			}
-			if (outcome.bust) {
-				fail(state);
-				continue;
-			}
-			state.remaining -= action.points;
-			state.dartsInVisit += 1;
-			state.openLabels = [...state.openLabels, action.label];
-			if (state.dartsInVisit >= VISIT_SIZE) {
-				fail(state);
-			}
+		state.remaining -= action.points;
+		state.dartsInVisit += 1;
+		state.openLabels = [...state.openLabels, action.label];
+		if (state.dartsInVisit >= VISIT_SIZE) {
+			fail(state);
 		}
 	}
 	return state;
@@ -162,7 +158,7 @@ function commit(session, action) {
 }
 
 export function recordCheckout41Dart(session, dart) {
-	if (!session || session.inputMode !== INPUT_PER_DART) {
+	if (!session || session.status !== 'playing') {
 		return session;
 	}
 	if (!dart || !Number.isInteger(dart.points) || dart.points < 0 || dart.points > 60 || !dart.label) {
@@ -171,23 +167,7 @@ export function recordCheckout41Dart(session, dart) {
 	return commit(session, { kind: 'dart', points: dart.points, label: dart.label });
 }
 
-/** Tryb sumy: zawodnik zgłasza zamknięcie wskazanego checkoutu. */
-export function recordCheckout41Check(session) {
-	if (!session || session.status !== 'playing' || session.inputMode !== INPUT_SUM) {
-		return session;
-	}
-	return commit(session, { kind: 'check' });
-}
-
-/** Tryb sumy: zawodnik zgłasza nieudaną próbę. */
-export function recordCheckout41Fail(session) {
-	if (!session || session.status !== 'playing' || session.inputMode !== INPUT_SUM) {
-		return session;
-	}
-	return commit(session, { kind: 'fail' });
-}
-
-/** Cofanie zdejmuje ostatnią akcję: lotkę albo Fail / Check. */
+/** Cofanie zdejmuje ostatnią lotkę. */
 export function undoCheckout41(session) {
 	if (!session || session.actions.length === 0) {
 		return session;
@@ -233,9 +213,10 @@ export function checkout41Stats(session) {
 		}));
 	return {
 		highest: view.highest,
+		floor: view.floor,
 		checkoutsClosed: view.checkoutsClosed,
 		checkoutAttempts: view.checkoutAttempts,
-		inputMode: checkout41InputMode(session?.inputMode),
+		inputMode: checkout41InputMode(),
 		aims,
 	};
 }
