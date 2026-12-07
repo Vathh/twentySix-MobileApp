@@ -54,9 +54,25 @@ export function enqueueTrainingCompletion(userId, record) {
 	});
 }
 
+export function findTrainingOutboxItem(userId, { id, clientSessionId } = {}) {
+	return exclusive(async () => {
+		const items = await loadTrainingOutbox(userId);
+		return items.find((row) => (
+			(clientSessionId && row.clientSessionId === clientSessionId)
+			|| (id != null && String(row.id) === String(id))
+		)) || null;
+	});
+}
+
 /** Wysyła oczekujące ukończenia tego konta. 409 zostawia jeden wpis. */
 export function flushTrainingOutbox(userId, accessToken) {
 	return exclusive(() => sendPending(userId, accessToken));
+}
+
+function pruneSynced(items) {
+	return (Array.isArray(items) ? items : []).filter((row) => (
+		row && row.sync !== 'synced'
+	));
 }
 
 async function sendPending(userId, accessToken) {
@@ -91,12 +107,15 @@ async function sendPending(userId, accessToken) {
 				completedAt: item.completedAt,
 				score: item.score,
 				stats: item.stats,
+				items: item.items,
+				results: item.results,
 			});
 			if (card) {
 				await rememberSyncedHistory(userId, [card]);
 			}
 		}
 	}
+	next = pruneSynced(next);
 	await saveTrainingOutbox(userId, next);
 	return next;
 }

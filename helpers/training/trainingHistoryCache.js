@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const MAX_SYNCED = 5;
+/** Ile zsynchronizowanych sesji trzymamy lokalnie (bez wolnej gry). */
+export const HISTORY_CACHE_MAX_SYNCED = 100;
 
 let tail = Promise.resolve();
 
@@ -31,7 +32,52 @@ async function saveHistoryCache(userId, items) {
 	await AsyncStorage.setItem(trainingHistoryCacheKey(userId), JSON.stringify(items));
 }
 
-/** Trzyma najwyżej pięć najnowszych zsynchronizowanych sesji (bez wolnej gry). */
+export function mergeHistoryCard(prev, next) {
+	if (!prev) {
+		return next;
+	}
+	if (!next) {
+		return prev;
+	}
+	return {
+		...prev,
+		...next,
+		stats: next.stats ?? prev.stats,
+		items: next.items ?? prev.items,
+		results: next.results ?? prev.results,
+	};
+}
+
+function historyCardKey(row) {
+	return row.clientSessionId || String(row.id);
+}
+
+/** Pure merge: incoming nadpisuje metadane, ale nie kasuje lokalnych stats/items. */
+export function mergeSyncedHistoryItems(current, incoming, max = HISTORY_CACHE_MAX_SYNCED) {
+	const map = new Map();
+	for (const row of Array.isArray(current) ? current : []) {
+		if (!row) {
+			continue;
+		}
+		map.set(historyCardKey(row), row);
+	}
+	for (const row of Array.isArray(incoming) ? incoming : []) {
+		if (!row || row.sync !== 'synced' || row.kind === 'free_play') {
+			continue;
+		}
+		const key = historyCardKey(row);
+		map.set(key, mergeHistoryCard(map.get(key), row));
+	}
+	return [...map.values()]
+		.sort((a, b) => {
+			const ta = Date.parse(a.completedAt || '') || 0;
+			const tb = Date.parse(b.completedAt || '') || 0;
+			return tb - ta;
+		})
+		.slice(0, max);
+}
+
+/** Trzyma najwyżej HISTORY_CACHE_MAX_SYNCED najnowszych zsynchronizowanych sesji (bez wolnej gry). */
 export function rememberSyncedHistory(userId, items) {
 	return exclusive(async () => {
 		const incoming = (Array.isArray(items) ? items : [])
@@ -40,22 +86,19 @@ export function rememberSyncedHistory(userId, items) {
 			return loadHistoryCache(userId);
 		}
 		const current = await loadHistoryCache(userId);
-		const map = new Map();
-		for (const row of [...incoming, ...current]) {
-			const key = row.clientSessionId || String(row.id);
-			if (!map.has(key)) {
-				map.set(key, row);
-			}
-		}
-		const next = [...map.values()]
-			.sort((a, b) => {
-				const ta = Date.parse(a.completedAt || '') || 0;
-				const tb = Date.parse(b.completedAt || '') || 0;
-				return tb - ta;
-			})
-			.slice(0, MAX_SYNCED);
+		const next = mergeSyncedHistoryItems(current, incoming, HISTORY_CACHE_MAX_SYNCED);
 		await saveHistoryCache(userId, next);
 		return next;
+	});
+}
+
+export function findHistoryCacheItem(userId, { id, clientSessionId } = {}) {
+	return exclusive(async () => {
+		const items = await loadHistoryCache(userId);
+		return items.find((row) => (
+			(clientSessionId && row.clientSessionId === clientSessionId)
+			|| (id != null && String(row.id) === String(id))
+		)) || null;
 	});
 }
 

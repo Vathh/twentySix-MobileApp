@@ -133,6 +133,8 @@ export function serverToHistoryItem(row) {
 		completedAt: row.completedAt,
 		score: row.score,
 		stats: row.stats,
+		items: row.items,
+		results: row.results,
 		sync: 'synced',
 		source: 'server',
 		raw: row,

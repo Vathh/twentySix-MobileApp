@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import useAuth from '../../hooks/useAuth';
+import { backfillTrainingHistoryCache } from '../../helpers/training/trainingHistoryBackfill';
 import { flushTrainingOutbox } from '../../helpers/training/trainingSessionStore';
 
-/** Po zalogowaniu i po powrocie sieci ukończona sesja schodzi na serwer sama. */
+/** Po zalogowaniu i po powrocie sieci ukończona sesja schodzi na serwer sama; cache historii się dociąga. */
 export default function TrainingSessionSync() {
 	const { auth } = useAuth();
 	const userId = auth?.userId;
@@ -13,10 +14,14 @@ export default function TrainingSessionSync() {
 		if (!accessToken) {
 			return undefined;
 		}
-		flushTrainingOutbox(userId, accessToken);
+		const sync = async () => {
+			await flushTrainingOutbox(userId, accessToken);
+			await backfillTrainingHistoryCache(userId, accessToken);
+		};
+		sync();
 		const unsubscribe = NetInfo.addEventListener((state) => {
 			if (state.isConnected) {
-				flushTrainingOutbox(userId, accessToken);
+				sync();
 			}
 		});
 		return unsubscribe;

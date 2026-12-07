@@ -18,6 +18,7 @@ import {
 	deleteTrainingHistory,
 	fetchTrainingHistory,
 } from '../../helpers/training/trainingApi';
+import { backfillTrainingHistoryCache } from '../../helpers/training/trainingHistoryBackfill';
 import {
 	clearHistoryCache,
 	loadHistoryCache,
@@ -55,6 +56,8 @@ const TrainingHistoryScreen = ({ navigation }) => {
 	const [error, setError] = useState(null);
 	const [cursor, setCursor] = useState(null);
 	const keepListOnFocus = useRef(false);
+	const filtersRef = useRef({ kinds: [], days: null });
+	filtersRef.current = { kinds, days };
 
 	const rebuildLocal = useCallback(async (remote = [], nextKinds = kinds, nextDays = days) => {
 		const [outbox, cache, freePlay] = await Promise.all([
@@ -71,16 +74,28 @@ const TrainingHistoryScreen = ({ navigation }) => {
 		}, nextKinds, nextDays);
 	}, [auth?.userId, kinds, days]);
 
+	const refreshFromLocal = useCallback(async (nextKinds, nextDays) => {
+		const local = await rebuildLocal([], nextKinds, nextDays);
+		setItems(local);
+		return local;
+	}, [rebuildLocal]);
+
 	const loadFirst = useCallback(async (nextKinds = kinds, nextDays = days) => {
 		if (!auth?.accessToken) {
 			setError('Zaloguj się, żeby zobaczyć historię.');
 			setLoading(false);
 			return;
 		}
-		setLoading(true);
 		setError(null);
+		const local = await refreshFromLocal(nextKinds, nextDays);
+		const blocking = local.length === 0;
+		if (blocking) {
+			setLoading(true);
+		}
 		try {
 			await flushTrainingOutbox(auth.userId, auth.accessToken);
+			await refreshFromLocal(nextKinds, nextDays);
+
 			const serverKinds = serverKindsFromFilter(nextKinds);
 			let remote = [];
 			let more = false;
@@ -92,8 +107,7 @@ const TrainingHistoryScreen = ({ navigation }) => {
 					days: nextDays || undefined,
 				});
 				if (!result.ok) {
-					const localOnly = await rebuildLocal([], nextKinds, nextDays);
-					setItems(localOnly);
+					await refreshFromLocal(nextKinds, nextDays);
 					setHasMore(false);
 					setCursor(null);
 					setError(result.status === 0 || result.status >= 500
@@ -106,16 +120,23 @@ const TrainingHistoryScreen = ({ navigation }) => {
 				const last = remote[remote.length - 1];
 				nextCursor = last ? { beforeCompletedAt: last.completedAt, beforeId: last.id } : null;
 				await rememberSyncedHistory(auth.userId, remote);
+				setItems(await rebuildLocal(remote, nextKinds, nextDays));
+				setHasMore(more);
+				setCursor(nextCursor);
+				if (more) {
+					backfillTrainingHistoryCache(auth.userId, auth.accessToken).then(async () => {
+						const { kinds: k, days: d } = filtersRef.current;
+						setItems(await rebuildLocal([], k, d));
+					}).catch(() => undefined);
+				}
+			} else {
+				setHasMore(false);
+				setCursor(null);
 			}
-
-			const merged = await rebuildLocal(remote, nextKinds, nextDays);
-			setItems(merged);
-			setHasMore(more);
-			setCursor(nextCursor);
 		} finally {
 			setLoading(false);
 		}
-	}, [auth?.accessToken, auth?.userId, kinds, days, rebuildLocal]);
+	}, [auth?.accessToken, auth?.userId, kinds, days, rebuildLocal, refreshFromLocal]);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -146,6 +167,7 @@ const TrainingHistoryScreen = ({ navigation }) => {
 				beforeId: cursor.beforeId,
 			});
 			if (!result.ok) {
+				setHasMore(false);
 				setError(result.status === 0 || result.status >= 500
 					? 'Brak sieci. Nie dociągnięto kolejnych pozycji.'
 					: (result.data?.message || 'Nie udało się załadować więcej.'));

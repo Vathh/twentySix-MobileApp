@@ -4,13 +4,20 @@ import { useFocusEffect } from '@react-navigation/native';
 import useAuth from '../../hooks/useAuth';
 import { getTrainingGameById } from '../../helpers/trainingHistory/persistTrainingHistory';
 import { fetchTrainingHistoryDetail } from '../../helpers/training/trainingApi';
+import { findHistoryCacheItem } from '../../helpers/training/trainingHistoryCache';
 import {
 	formatHistoryDate,
 	kindLabel,
+	outboxToHistoryItem,
 	serverToHistoryItem,
 } from '../../helpers/training/trainingHistoryMerge';
+import { findTrainingOutboxItem } from '../../helpers/training/trainingSessionStore';
 import { colors } from '../../theme/colors';
 import TrainingAimRings from './TrainingAimRings';
+
+function hasLocalDetail(row) {
+	return Boolean(row && (row.stats || row.items || row.results || row.source === 'outbox'));
+}
 
 const TrainingHistoryDetailScreen = ({ navigation, route }) => {
 	const seed = route?.params?.item;
@@ -39,10 +46,32 @@ const TrainingHistoryDetailScreen = ({ navigation, route }) => {
 					setItem({ ...seed, raw: game });
 					return;
 				}
-				if (seed.source === 'outbox' || seed.stats) {
+				if (hasLocalDetail(seed)) {
 					setItem(seed);
 					return;
 				}
+
+				const lookup = {
+					id: seed.id,
+					clientSessionId: seed.clientSessionId,
+				};
+				const [cached, outboxRow] = await Promise.all([
+					findHistoryCacheItem(auth?.userId, lookup),
+					findTrainingOutboxItem(auth?.userId, lookup),
+				]);
+				if (!live) {
+					return;
+				}
+				if (hasLocalDetail(cached)) {
+					setItem({ ...seed, ...cached, source: cached.source || seed.source });
+					return;
+				}
+				const fromOutbox = outboxToHistoryItem(outboxRow);
+				if (hasLocalDetail(fromOutbox)) {
+					setItem(fromOutbox);
+					return;
+				}
+
 				if (!auth?.accessToken || !seed.id || String(seed.id).startsWith('local:')) {
 					setError('Szczegóły niedostępne offline.');
 					return;
@@ -64,7 +93,7 @@ const TrainingHistoryDetailScreen = ({ navigation, route }) => {
 			return () => {
 				live = false;
 			};
-		}, [seed, auth?.accessToken]),
+		}, [seed, auth?.accessToken, auth?.userId]),
 	);
 
 	if (loading && !item) {
