@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { initialsFromName } from '../../helpers/initialsFromName';
 import { badgeArtworkStyle, highVisitImage } from '../../helpers/highVisitBadges';
@@ -88,6 +88,7 @@ const ProfileHeader = ({
 	careerItems,
 	onBadgesPress,
 	onEditPress,
+	onLiveGamePress,
 	children,
 }) => {
 	const mono = initials || initialsFromName(name);
@@ -184,13 +185,9 @@ const ProfileHeader = ({
 			{(liveGames ?? []).map((game) => (
 				<Pressable
 					key={`${game.type}-${game.id}`}
-					accessibilityRole="link"
+					accessibilityRole="button"
 					style={({ pressed }) => [styles.live, pressed && styles.livePressed]}
-					onPress={() => {
-						if (game.liveUrl) {
-							void Linking.openURL(game.liveUrl);
-						}
-					}}
+					onPress={() => onLiveGamePress?.(game)}
 				>
 					<View style={styles.liveBody}>
 						<View style={styles.liveBadge}>
@@ -203,7 +200,7 @@ const ProfileHeader = ({
 							{game.tournamentName ? ` · ${game.tournamentName}` : ''}
 						</Text>
 					</View>
-					<Ionicons name="open-outline" size={scaleSize(16)} color={colors.accent} />
+					<Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.accent} />
 				</Pressable>
 			))}
 		</View>

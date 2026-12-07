@@ -57,6 +57,7 @@ import {
 	createOfflineVisitFlow,
 	createOnlineVisitFlow,
 } from '../../helpers/gameScoring';
+import { closedLegCount } from '../../helpers/gameScoring/legStats';
 import { useConfirm } from '../../context/ConfirmProvider';
 import { createAchievementHandlers } from '../../helpers/gameScoring/achievementHandlers';
 import { createDartHistoryTracker } from '../../helpers/gameScoring/dartHistoryTracker';
@@ -416,7 +417,14 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 		},
 	});
 
-	const { ffaPresence, syncPending, bullOffRequired: syncedBullOffRequired, lastLegClose, legVisits } = gameScoring;
+	const {
+		ffaPresence,
+		syncPending,
+		networkOnline,
+		bullOffRequired: syncedBullOffRequired,
+		lastLegClose,
+		legVisits,
+	} = gameScoring;
 
 	const bullOffRequired = syncEnabled
 		? !!syncedBullOffRequired
@@ -488,6 +496,11 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 			}),
 		[ffaPresence, myPlayerId, lobbyScoringMode],
 	);
+
+	const showSelfOfflineBanner =
+		syncEnabled &&
+		lobbyScoringMode === 'each_own' &&
+		networkOnline === false;
 
 	const counterOneDeviceSpectator = useMemo(
 		() => isOneDeviceSpectator({ mode, lobbyScoringMode, isHost }),
@@ -1349,7 +1362,17 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 			);
 		}
 		if (selectedComponent === 'stats') {
-			return <Stats players={players} playerStates={playerStates} />;
+			const statsCurrentLegNumber = gameClosed
+				? null
+				: closedLegCount(playerStates) + 1;
+			return (
+				<Stats
+					players={players}
+					playerStates={playerStates}
+					matchFinished={gameClosed}
+					currentLegNumber={statsCurrentLegNumber}
+				/>
+			);
 		}
 		if (selectedComponent === 'settings') {
 			return (
@@ -1434,10 +1457,12 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 				<Text style={styles.matchFormatLabel}>{formatScoringDistanceLabel(matchFormat)}</Text>
 			) : null}
 
-			{syncPending && (
+			{(showSelfOfflineBanner || syncPending) && (
 				<View style={styles.presenceBanner}>
 					<Text style={styles.presenceBannerText}>
-						Oczekuje na sieć — wynik zostanie wysłany automatycznie.
+						{showSelfOfflineBanner
+							? 'Brak połączenia — wynik wyślemy po powrocie.'
+							: 'Oczekuje na sieć — wynik zostanie wysłany automatycznie.'}
 					</Text>
 				</View>
 			)}

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	Alert,
+	Linking,
 	Pressable,
 	RefreshControl,
 	ScrollView,
@@ -33,6 +34,8 @@ const TAB_HISTORY = 'history';
 const TAB_H2H = 'h2h';
 const TAB_CAREER = 'career';
 const TAB_BADGES = 'badges';
+
+const OPENABLE_LIVE_TYPES = new Set(['quick', 'group', 'playoff', 'league']);
 
 const TABS = [
 	{ key: TAB_OVERVIEW, label: 'Podsumowanie' },
@@ -233,6 +236,18 @@ const PlayerProfileScreen = ({ navigation, route }) => {
 							finishItems={profile?.finishItems}
 							careerItems={profile?.careerItems}
 							onBadgesPress={openBadge}
+							onLiveGamePress={(game) => {
+								if (OPENABLE_LIVE_TYPES.has(game?.type) && game?.id) {
+									navigation.push('GameDetail', {
+										type: game.type,
+										gameId: game.id,
+									});
+									return;
+								}
+								if (game?.liveUrl) {
+									void Linking.openURL(game.liveUrl);
+								}
+							}}
 							onEditPress={() =>
 								navigation.navigate('EditPlayerProfile', {
 									playerId,

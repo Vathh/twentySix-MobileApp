@@ -25,7 +25,7 @@ export function buildFfaPresenceBannerMessages(presence, myPlayerId, options = {
 		if (row.status === 'left') {
 			messages.push(`${name} opuścił mecz`);
 		} else if (row.status === 'disconnected') {
-			messages.push(`${name} utracił połączenie`);
+			messages.push(`Czekamy na powrót: ${name}`);
 		}
 	}
 

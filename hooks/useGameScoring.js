@@ -101,6 +101,7 @@ export function useGameScoring({
 	const [wsHealthy, setWsHealthy] = useState(false);
 	const [ffaPresence, setFfaPresence] = useState(null);
 	const [syncPending, setSyncPending] = useState(false);
+	const [networkOnline, setNetworkOnline] = useState(true);
 	const [bullOffRequired, setBullOffRequired] = useState(false);
 	const [lastLegClose, setLastLegClose] = useState(null);
 	const [legVisits, setLegVisits] = useState([]);
@@ -780,16 +781,28 @@ export function useGameScoring({
 	}, [enabled, gameClosed, realtimeConfig, wsHealthy]);
 
 	useEffect(() => {
-		if (!enabled || !outboxKey) {
+		if (!enabled) {
 			return undefined;
 		}
-		void refreshSyncPending();
 
-		const unsubNet = NetInfo.addEventListener((state) => {
-			if (state.isConnected) {
+		const applyNetState = (state) => {
+			const online = !!(state.isConnected && state.isInternetReachable !== false);
+			setNetworkOnline(online);
+			if (online && outboxKey) {
 				void flushOutboxRef.current();
 			}
-		});
+		};
+
+		void NetInfo.fetch().then(applyNetState);
+		const unsubNet = NetInfo.addEventListener(applyNetState);
+
+		if (!outboxKey) {
+			return () => {
+				unsubNet();
+			};
+		}
+
+		void refreshSyncPending();
 
 		const onAppState = (next) => {
 			if (next === 'active') {
@@ -1495,6 +1508,7 @@ export function useGameScoring({
 		finishedQuickGameIdRef,
 		ffaPresence,
 		syncPending,
+		networkOnline,
 		flushOutbox,
 		bullOffRequired,
 		lastLegClose,
