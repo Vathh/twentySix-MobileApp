@@ -21,6 +21,7 @@ import FollowButton from '../Activity/FollowButton';
 import { applyOrganizationJoinRequest } from '../../helpers/competitionManageApi';
 import ScreenLoading from '../Common/ScreenLoading';
 import { colors } from '../../theme/colors';
+import { visibilityBadge } from '../../helpers/tournamentVisibility';
 
 const OrganizationDetailScreen = ({ navigation, route }) => {
 	const { auth } = useAuth();
@@ -246,6 +247,7 @@ const OrganizationDetailScreen = ({ navigation, route }) => {
 						(data?.oneOffTournaments ?? []).map((tournament) => {
 							const statusStyle =
 								STATUS_STYLES[tournament.statusVariant] ?? STATUS_STYLES.finished;
+							const visibility = visibilityBadge(tournament);
 							return (
 								<Pressable
 									key={tournament.id}
@@ -254,14 +256,23 @@ const OrganizationDetailScreen = ({ navigation, route }) => {
 								>
 									<View style={styles.cardHeader}>
 										<Text style={styles.linkCardText}>{tournament.name}</Text>
-										<Ionicons name="chevron-forward" size={scaleSize(18)} color={colors.textDim} />
-										{tournament.statusLabel ? (
-											<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
-												<Text style={[styles.badgeText, { color: statusStyle.text }]}>
-													{tournament.statusLabel}
-												</Text>
-											</View>
-										) : null}
+										<View style={styles.badgeRow}>
+											{visibility ? (
+												<View style={[styles.badge, { backgroundColor: visibility.style.bg }]}>
+													<Text style={[styles.badgeText, { color: visibility.style.text }]}>
+														{visibility.label}
+													</Text>
+												</View>
+											) : null}
+											{tournament.statusLabel ? (
+												<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
+													<Text style={[styles.badgeText, { color: statusStyle.text }]}>
+														{tournament.statusLabel}
+													</Text>
+												</View>
+											) : null}
+											<Ionicons name="chevron-forward" size={scaleSize(18)} color={colors.textDim} />
+										</View>
 									</View>
 									<Text style={styles.cardSub}>
 										{tournament.date
@@ -367,6 +378,7 @@ const styles = StyleSheet.create({
 		gap: 10,
 	},
 	cardSub: { marginTop: 4, color: colors.textMuted, fontSize: 13 },
+	badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
 	badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
 	badgeText: { fontSize: 11, fontWeight: '600' },
 	manageButton: {

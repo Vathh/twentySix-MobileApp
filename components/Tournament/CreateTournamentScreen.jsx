@@ -15,6 +15,12 @@ import {
 } from '../../helpers/tournamentManageApi';
 import { colors } from '../../theme/colors';
 
+const VISIBILITY_OPTIONS = [
+	{ value: 'public', label: 'Publiczny' },
+	{ value: 'organization', label: 'Tylko organizacja' },
+	{ value: 'invite_only', label: 'Tylko zaproszeni' },
+];
+
 const CreateTournamentScreen = ({ navigation, route }) => {
 	const { auth } = useAuth();
 	const organizationId = route.params?.organizationId ?? null;
@@ -25,6 +31,7 @@ const CreateTournamentScreen = ({ navigation, route }) => {
 	const [name, setName] = useState(route.params?.name ?? '');
 	const [date, setDate] = useState(route.params?.date ?? '');
 	const [description, setDescription] = useState(route.params?.description ?? '');
+	const [visibility, setVisibility] = useState(route.params?.visibility ?? 'public');
 	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(false);
 
@@ -53,6 +60,7 @@ const CreateTournamentScreen = ({ navigation, route }) => {
 		const body = {
 			name: trimmed,
 			description: desc === '' ? null : desc,
+			visibility,
 			...(canEditDate ? { date: date.trim() } : {}),
 		};
 		const result = editing
@@ -77,8 +85,8 @@ const CreateTournamentScreen = ({ navigation, route }) => {
 			<Text style={styles.lead}>
 				{editing
 					? (canEditDate
-						? 'Nazwa, opis i data rozgrywek.'
-						: 'Po starcie można zmienić nazwę i opis. Datę zmienisz po anulowaniu rozgrywek.')
+						? 'Nazwa, opis, widoczność i data rozgrywek.'
+						: 'Po starcie można zmienić nazwę, opis i widoczność. Datę zmienisz po anulowaniu rozgrywek.')
 					: seasonId
 						? 'Turniej zostanie dodany do tego sezonu.'
 						: 'Turniej jednorazowy. Nie wchodzi do żadnego sezonu.'}
@@ -116,6 +124,32 @@ const CreateTournamentScreen = ({ navigation, route }) => {
 				textAlignVertical="top"
 				editable={!loading}
 			/>
+			<Text style={styles.fieldLabel}>Widoczność</Text>
+			<View style={styles.visibilityRow}>
+				{VISIBILITY_OPTIONS.map((option) => {
+					const selected = visibility === option.value;
+					return (
+						<Pressable
+							key={option.value}
+							style={[styles.visibilityChip, selected && styles.visibilityChipSelected]}
+							onPress={() => setVisibility(option.value)}
+							disabled={loading}
+						>
+							<Text
+								style={[
+									styles.visibilityChipText,
+									selected && styles.visibilityChipTextSelected,
+								]}
+							>
+								{option.label}
+							</Text>
+						</Pressable>
+					);
+				})}
+			</View>
+			<Text style={styles.hint}>
+				Niepubliczne turnieje nie pojawiają się w katalogu dla obcych i nie liczą się do oficjalnych statystyk.
+			</Text>
 			{error ? <Text style={styles.error}>{error}</Text> : null}
 			<Pressable style={styles.button} onPress={submit} disabled={loading}>
 				{loading ? (
@@ -145,6 +179,44 @@ const styles = StyleSheet.create({
 		paddingVertical: 12,
 		marginBottom: 12,
 		fontSize: 16,
+	},
+	fieldLabel: {
+		color: colors.textMuted,
+		fontSize: 13,
+		fontWeight: '600',
+		marginBottom: 8,
+	},
+	visibilityRow: {
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		gap: 8,
+		marginBottom: 8,
+	},
+	visibilityChip: {
+		borderWidth: 1,
+		borderColor: colors.border,
+		borderRadius: 8,
+		paddingHorizontal: 12,
+		paddingVertical: 8,
+		backgroundColor: colors.bgElevated,
+	},
+	visibilityChipSelected: {
+		borderColor: colors.accent,
+		backgroundColor: colors.accent,
+	},
+	visibilityChipText: {
+		color: colors.text,
+		fontSize: 13,
+		fontWeight: '600',
+	},
+	visibilityChipTextSelected: {
+		color: colors.onAccent,
+	},
+	hint: {
+		color: colors.textMuted,
+		fontSize: 12,
+		lineHeight: 18,
+		marginBottom: 12,
 	},
 	lockedDate: { color: colors.textMuted, fontSize: 15, marginBottom: 16 },
 	error: { color: colors.dangerText, marginBottom: 12, fontSize: 14 },

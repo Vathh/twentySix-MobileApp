@@ -20,6 +20,7 @@ import ManageLinks from './ManageLinks';
 import CompetitionTable from './CompetitionTable';
 import { colors } from '../../theme/colors';
 import ScreenLoading from '../Common/ScreenLoading';
+import { visibilityBadge } from '../../helpers/tournamentVisibility';
 
 const STANDINGS_COLUMNS = [
 	{ key: 'place', label: '#', width: 36 },
@@ -232,6 +233,7 @@ const SeasonDetailScreen = ({ navigation, route }) => {
 						(data?.tournaments ?? []).map((tournament) => {
 							const statusStyle =
 								STATUS_STYLES[tournament.statusVariant] ?? STATUS_STYLES.finished;
+							const visibility = visibilityBadge(tournament);
 							return (
 								<Pressable
 									key={tournament.id}
@@ -242,15 +244,24 @@ const SeasonDetailScreen = ({ navigation, route }) => {
 								>
 									<View style={styles.cardHeader}>
 										<Text style={styles.linkCardText}>{tournament.name}</Text>
-										{tournament.statusLabel ? (
-											<View
-												style={[styles.badge, { backgroundColor: statusStyle.bg }]}
-											>
-												<Text style={[styles.badgeText, { color: statusStyle.text }]}>
-													{tournament.statusLabel}
-												</Text>
-											</View>
-										) : null}
+										<View style={styles.badgeRow}>
+											{visibility ? (
+												<View style={[styles.badge, { backgroundColor: visibility.style.bg }]}>
+													<Text style={[styles.badgeText, { color: visibility.style.text }]}>
+														{visibility.label}
+													</Text>
+												</View>
+											) : null}
+											{tournament.statusLabel ? (
+												<View
+													style={[styles.badge, { backgroundColor: statusStyle.bg }]}
+												>
+													<Text style={[styles.badgeText, { color: statusStyle.text }]}>
+														{tournament.statusLabel}
+													</Text>
+												</View>
+											) : null}
+										</View>
 									</View>
 									{tournament.date ? (
 										<Text style={styles.cardSub}>Data: {tournament.date}</Text>
@@ -314,6 +325,7 @@ const styles = StyleSheet.create({
 	},
 	linkCardText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
 	cardSub: { marginTop: 6, color: colors.textMuted, fontSize: 13 },
+	badgeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
 	badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
 	badgeText: { fontSize: 11, fontWeight: '600' },
 	manageButton: {

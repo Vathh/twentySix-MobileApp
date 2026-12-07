@@ -23,6 +23,9 @@ export const STATUS_STYLES = {
  *   title: string,
  *   statusLabel?: string|null,
  *   statusVariant?: string|null,
+ *   visibilityLabel?: string|null,
+ *   visibilityStyle?: { bg: string, text: string }|null,
+ *   notice?: string|null,
  *   eyebrow?: string|null,
  *   breadcrumb?: Array<{ label: string, onPress?: () => void }>,
  *   meta?: Array<{ label: string, value: string }>,
@@ -33,6 +36,9 @@ const DetailHeader = ({
 	title,
 	statusLabel,
 	statusVariant,
+	visibilityLabel = null,
+	visibilityStyle = null,
+	notice = null,
 	eyebrow,
 	breadcrumb = [],
 	meta = [],
@@ -74,12 +80,23 @@ const DetailHeader = ({
 					/>
 				) : null}
 				<Text style={styles.title}>{title}</Text>
-				{statusLabel && statusStyle ? (
-					<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
-						<Text style={[styles.badgeText, { color: statusStyle.text }]}>{statusLabel}</Text>
-					</View>
-				) : null}
+				<View style={styles.badgeRow}>
+					{visibilityLabel && visibilityStyle ? (
+						<View style={[styles.badge, { backgroundColor: visibilityStyle.bg }]}>
+							<Text style={[styles.badgeText, { color: visibilityStyle.text }]}>
+								{visibilityLabel}
+							</Text>
+						</View>
+					) : null}
+					{statusLabel && statusStyle ? (
+						<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
+							<Text style={[styles.badgeText, { color: statusStyle.text }]}>{statusLabel}</Text>
+						</View>
+					) : null}
+				</View>
 			</View>
+
+			{notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
 			{meta.length > 0 ? (
 				<View style={styles.meta}>
@@ -142,6 +159,13 @@ const styles = StyleSheet.create({
 		fontWeight: '700',
 		color: colors.text,
 	},
+	badgeRow: {
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		justifyContent: 'flex-end',
+		gap: 6,
+		maxWidth: '48%',
+	},
 	badge: {
 		paddingHorizontal: 8,
 		paddingVertical: 4,
@@ -150,6 +174,18 @@ const styles = StyleSheet.create({
 	badgeText: {
 		fontSize: 11,
 		fontWeight: '700',
+	},
+	notice: {
+		marginTop: 12,
+		paddingHorizontal: 12,
+		paddingVertical: 10,
+		borderRadius: 8,
+		borderWidth: 1,
+		borderColor: colors.accent,
+		backgroundColor: colors.accentMuted,
+		color: colors.textSecondary,
+		fontSize: 13,
+		lineHeight: 18,
 	},
 	meta: {
 		marginTop: 14,

@@ -29,6 +29,7 @@ import ManageLinks from './ManageLinks';
 import { buildGroupMatrix } from '../../helpers/groupMatrix';
 import { useTournamentCatalogLive } from '../../hooks/useTournamentCatalogLive';
 import { formatAverage, hasAverage } from '../../helpers/formatAverage';
+import { visibilityBadge } from '../../helpers/tournamentVisibility';
 
 function placesLabel(count) {
 	const n = Number(count) || 0;
@@ -191,6 +192,7 @@ const TournamentDetailScreen = ({ navigation, route }) => {
 	}
 
 	const tournament = data?.tournament;
+	const visibility = visibilityBadge(tournament);
 	const breadcrumb = [];
 	if (data?.organization) {
 		breadcrumb.push({
@@ -257,6 +259,9 @@ const TournamentDetailScreen = ({ navigation, route }) => {
 						title={tournament.name}
 						statusLabel={tournament.statusLabel}
 						statusVariant={tournament.statusVariant}
+						visibilityLabel={visibility?.label}
+						visibilityStyle={visibility?.style}
+						notice={tournament.informalNotice || null}
 						eyebrow={data?.season ? null : 'Turniej jednorazowy'}
 						breadcrumb={breadcrumb}
 						meta={[
@@ -281,6 +286,7 @@ const TournamentDetailScreen = ({ navigation, route }) => {
 										name: tournament.name,
 										date: tournament.date || '',
 										description: tournament.description || '',
+										visibility: tournament.visibility || 'public',
 										canEditDate: !tournament.isStarted,
 									}),
 								}] : []),

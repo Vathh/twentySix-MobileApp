@@ -18,6 +18,7 @@ import { scaleSize } from '../../theme/uiScale';
 import ScreenLoading from '../Common/ScreenLoading';
 import PlayerAvatar from '../Common/PlayerAvatar';
 import { STATUS_STYLES } from './DetailHeader';
+import { visibilityBadge } from '../../helpers/tournamentVisibility';
 
 function statsLine(item) {
 	if (!Array.isArray(item?.stats) || item.stats.length === 0) {
@@ -257,6 +258,10 @@ const CompetitionList = ({
 					const statusStyle = item.status_variant
 						? STATUS_STYLES[item.status_variant] ?? STATUS_STYLES.finished
 						: null;
+					const visibility = visibilityBadge({
+						visibility: item.visibility,
+						visibilityLabel: item.visibility_label,
+					});
 					const counts = statsLine(item);
 					const showAvatar = Boolean(item.logoUrl || item.initials);
 
@@ -288,13 +293,22 @@ const CompetitionList = ({
 							<View style={styles.cardBody}>
 								<View style={styles.cardHeader}>
 									<Text style={styles.cardTitle}>{item.title}</Text>
-									{item.status_label && statusStyle ? (
-										<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
-											<Text style={[styles.badgeText, { color: statusStyle.text }]}>
-												{item.status_label}
-											</Text>
-										</View>
-									) : null}
+									<View style={styles.badgeRow}>
+										{visibility ? (
+											<View style={[styles.badge, { backgroundColor: visibility.style.bg }]}>
+												<Text style={[styles.badgeText, { color: visibility.style.text }]}>
+													{visibility.label}
+												</Text>
+											</View>
+										) : null}
+										{item.status_label && statusStyle ? (
+											<View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
+												<Text style={[styles.badgeText, { color: statusStyle.text }]}>
+													{item.status_label}
+												</Text>
+											</View>
+										) : null}
+									</View>
 								</View>
 								{subtitle ? <Text style={styles.cardSubtitle}>{subtitle}</Text> : null}
 								{item.tournamentCountLabel ? (
@@ -491,6 +505,13 @@ const styles = StyleSheet.create({
 		marginTop: 3,
 		fontSize: 12,
 		color: colors.textSecondary,
+	},
+	badgeRow: {
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		justifyContent: 'flex-end',
+		gap: 6,
+		maxWidth: '48%',
 	},
 	badge: {
 		paddingHorizontal: 8,
