@@ -56,6 +56,22 @@ const stableCounterText = {
   lineHeight: counterFont,
 };
 
+/** Z tabelką wizyt (turniej H2H) — nieco mniejszy niż full, ale czytelny. */
+const compactCounterFont = Math.max(
+  48,
+  Math.min(
+    Math.round(boostedSize(64) * getUiScale()),
+    Math.floor(Dimensions.get('window').width / 2 / 2.5),
+  ),
+);
+const stableCounterTextCompact = {
+  fontSize: compactCounterFont,
+  lineHeight: compactCounterFont,
+};
+
+const throwerMarkerIconSize = scaleSize(56);
+const throwerMarkerIconSizeCompact = scaleSize(56);
+
 
 const Counter = ({
   players,
@@ -494,8 +510,13 @@ const Counter = ({
     </Pressable>
   );
 
+  const padFillsBottom = showLegVisitTable;
+
   const dartPad = (
-    <View style={[styles.dartPad, padDisabledStyle]} pointerEvents={inputDisabled ? 'none' : 'auto'}>
+    <View
+      style={[styles.dartPad, padFillsBottom && styles.dartPadFill, padDisabledStyle]}
+      pointerEvents={inputDisabled ? 'none' : 'auto'}
+    >
       <View style={styles.dartModRow}>
         <View style={styles.dartModLeft}>
           <Pressable
@@ -552,16 +573,16 @@ const Counter = ({
           <Text style={styles.dartUndoText}>Cofnij</Text>
         </Pressable>
       </View>
-      <View style={styles.dartNumbersRow}>
+      <View style={[styles.dartNumbersRow, padFillsBottom && styles.dartNumbersRowFill]}>
         {[20, 19, 18, 17, 16].map(renderDartNumBtn)}
       </View>
-      <View style={styles.dartNumbersRow}>
+      <View style={[styles.dartNumbersRow, padFillsBottom && styles.dartNumbersRowFill]}>
         {[15, 14, 13, 12, 11].map(renderDartNumBtn)}
       </View>
-      <View style={styles.dartNumbersRow}>
+      <View style={[styles.dartNumbersRow, padFillsBottom && styles.dartNumbersRowFill]}>
         {[10, 9, 8, 7, 6].map(renderDartNumBtn)}
       </View>
-      <View style={styles.dartNumbersRow}>
+      <View style={[styles.dartNumbersRow, padFillsBottom && styles.dartNumbersRowFill]}>
         {[5, 4, 3, 2, 1].map(renderDartNumBtn)}
       </View>
     </View>
@@ -572,6 +593,7 @@ const Counter = ({
       key={String(n)}
       style={({ pressed }) => [
         styles.countNumber,
+        padFillsBottom && styles.countNumberFill,
         opts.accent && styles.countNumberAccent,
         opts.muted && styles.countNumberMuted,
         pressed && styles.padKeyPressed,
@@ -591,17 +613,20 @@ const Counter = ({
   );
 
   const numPad = (
-    <View style={[styles.countContainer, padDisabledStyle]} pointerEvents={inputDisabled ? 'none' : 'auto'}>
-      <View style={styles.countRow}>
+    <View
+      style={[styles.countContainer, padFillsBottom && styles.countContainerFill, padDisabledStyle]}
+      pointerEvents={inputDisabled ? 'none' : 'auto'}
+    >
+      <View style={[styles.countRow, padFillsBottom && styles.countRowFill]}>
         {[1, 2, 3].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
-      <View style={styles.countRow}>
+      <View style={[styles.countRow, padFillsBottom && styles.countRowFill]}>
         {[4, 5, 6].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
-      <View style={styles.countRow}>
+      <View style={[styles.countRow, padFillsBottom && styles.countRowFill]}>
         {[7, 8, 9].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
-      <View style={styles.countRow}>
+      <View style={[styles.countRow, padFillsBottom && styles.countRowFill]}>
         {renderNumBtn('C', { muted: true, onPress: () => handleClearBtn?.() })}
         {renderNumBtn('0', { onPress: () => handleNumberBtn('0') })}
         {renderNumBtn('OK', { accent: true, onPress: () => handleOkBtn?.() })}
@@ -813,7 +838,7 @@ const Counter = ({
           </Text>
         ) : null}
 
-        <View style={styles.countersContainer}>
+        <View style={[styles.countersContainer, showLegVisitTable && styles.countersContainerCompact]}>
           <View
             style={[styles.countersScoresRow, showLegVisitTable && styles.countersScoresRowCompact]}
             onLayout={(e) => {
@@ -827,6 +852,7 @@ const Counter = ({
               pointerEvents="none"
               style={[
                 styles.throwerMarkerFloating,
+                showLegVisitTable && styles.throwerMarkerFloatingCompact,
                 {
                   width: scoresRowWidth > 0 ? scoresRowWidth / 2 : '50%',
                   transform: [{ translateX: throwerMarkerTranslateX }],
@@ -835,13 +861,21 @@ const Counter = ({
             >
               <MaterialCommunityIcons
                 name="chevron-down"
-                size={scaleSize(56)}
+                size={showLegVisitTable ? throwerMarkerIconSizeCompact : throwerMarkerIconSize}
                 color={colors.accent}
-                style={styles.throwerMarkerIcon}
+                style={[
+                  styles.throwerMarkerIcon,
+                  showLegVisitTable && styles.throwerMarkerIconCompact,
+                ]}
               />
             </Animated.View>
             <View style={[styles.counterContainer, styles.counterContainerWithBorder]}>
-              <View style={styles.throwerMarkerRail} />
+              <View
+                style={[
+                  styles.throwerMarkerRail,
+                  showLegVisitTable && styles.throwerMarkerRailCompact,
+                ]}
+              />
               <View style={[
                 styles.counterScoreStack,
                 showLegVisitTable && styles.counterScoreStackCompact,
@@ -853,8 +887,7 @@ const Counter = ({
                   style={[
                     styles.counterText,
                     styles.counterTextNoFlex,
-                    showLegVisitTable && styles.counterTextCompact,
-                    stableCounterText,
+                    showLegVisitTable ? stableCounterTextCompact : stableCounterText,
                   ]}
                   numberOfLines={1}
                 />
@@ -862,7 +895,12 @@ const Counter = ({
               </View>
             </View>
             <View style={styles.counterContainer}>
-              <View style={styles.throwerMarkerRail} />
+              <View
+                style={[
+                  styles.throwerMarkerRail,
+                  showLegVisitTable && styles.throwerMarkerRailCompact,
+                ]}
+              />
               <View style={[
                 styles.counterScoreStack,
                 showLegVisitTable && styles.counterScoreStackCompact,
@@ -874,8 +912,7 @@ const Counter = ({
                   style={[
                     styles.counterText,
                     styles.counterTextNoFlex,
-                    showLegVisitTable && styles.counterTextCompact,
-                    stableCounterText,
+                    showLegVisitTable ? stableCounterTextCompact : stableCounterText,
                   ]}
                   numberOfLines={1}
                 />
@@ -888,6 +925,7 @@ const Counter = ({
               visits={legVisits}
               leftPlayerId={p0?.playerId ?? p0?.id}
               rightPlayerId={p1?.playerId ?? p1?.id}
+              dense
             />
           ) : null}
           <View style={styles.averagesRow}>
@@ -1222,6 +1260,13 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  /** Z tabelką wizyt — więcej miejsca na licznik niż na numpad. */
+  countersContainerCompact: {
+    flex: 1.15,
+    flexGrow: 1.15,
+    flexShrink: 1,
+    minHeight: 0,
+  },
   countersScoresRow: {
     flexGrow: 1,
     flexShrink: 1,
@@ -1232,8 +1277,9 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   countersScoresRowCompact: {
-    flexGrow: 0,
-    flexShrink: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 0,
   },
   averagesRow: {
     flexDirection: 'row',
@@ -1264,11 +1310,21 @@ const styles = StyleSheet.create({
     height: scaleSize(34),
     zIndex: 3,
   },
+  throwerMarkerFloatingCompact: {
+    top: 0,
+    height: scaleSize(44),
+  },
   throwerMarkerRail: {
     height: scaleSize(22),
   },
+  throwerMarkerRailCompact: {
+    height: scaleSize(40),
+  },
   throwerMarkerIcon: {
     marginBottom: scaleSize(-14),
+  },
+  throwerMarkerIconCompact: {
+    marginBottom: scaleSize(-8),
   },
   counterScoreStack: {
     flex: 1,
@@ -1279,8 +1335,11 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   counterScoreStackCompact: {
-    flex: 0,
-    paddingVertical: 0,
+    flex: 1,
+    minHeight: 0,
+    justifyContent: 'center',
+    paddingTop: scaleSize(2),
+    paddingBottom: scaleSize(2),
   },
   counterScoreStackOverlayRoot: {
     position: 'relative',
@@ -1318,11 +1377,6 @@ const styles = StyleSheet.create({
     flex: 0,
     alignSelf: 'stretch',
     textAlign: 'center',
-  },
-  counterTextCompact: {
-    fontSize: boostedSize(72),
-    lineHeight: boostedSize(72),
-    includeFontPadding: false,
   },
   counterContainerWithBorder: {
     borderRightWidth: 1,
@@ -1503,9 +1557,19 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 6,
   },
+  countContainerFill: {
+    flex: 0.85,
+    flexGrow: 0.85,
+    flexShrink: 1,
+    minHeight: 0,
+  },
   countRow: {
     flexDirection: 'row',
     gap: 6,
+  },
+  countRowFill: {
+    flex: 1,
+    minHeight: 0,
   },
   countNumber: {
     flex: 1,
@@ -1517,6 +1581,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgElevated,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  countNumberFill: {
+    minHeight: 44,
+    paddingVertical: 8,
   },
   countNumberAccent: {
     backgroundColor: colors.accentMuted,
@@ -1639,6 +1707,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingBottom: 10,
   },
+  dartPadFill: {
+    flex: 0.85,
+    flexGrow: 0.85,
+    flexShrink: 1,
+    minHeight: 0,
+  },
   dartModRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1714,6 +1788,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginBottom: 6,
     gap: 6,
+  },
+  dartNumbersRowFill: {
+    flex: 1,
+    minHeight: 0,
+    marginBottom: 6,
   },
   dartNumBtn: {
     flex: 1,
