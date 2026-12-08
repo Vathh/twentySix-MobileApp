@@ -74,7 +74,7 @@ import {
 } from '../../helpers/gameScoring/doubleOutStats';
 import { playCheckoutWinSound, playClick, playGameOn, playVisitScore } from '../../helpers/gameSounds';
 import { buildFfaPresenceBannerMessages } from '../../helpers/ffaPresenceMessages';
-import { formatScoringDistanceLabel, normalizeMatchFormat } from '../../helpers/matchFormat/matchFormat';
+import { normalizeMatchFormat } from '../../helpers/matchFormat/matchFormat';
 import {
 	isDartLimitApplicable,
 	isDartLimitReached,
@@ -1081,11 +1081,11 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 			});
 			return;
 		}
-		okHandlingRef.current = true;
+		// okHandlingRef ustawia sam handleOfflineSumVisit (w tym przy modalu checkout).
+		// Nie ustawiaj true przed wywołaniem — inaczej od razu early-return.
 		try {
 			offlineVisit.handleOfflineSumVisit();
 		} finally {
-			okHandlingRef.current = false;
 			visitScoreOverrideRef.current = null;
 		}
 	};
@@ -1429,7 +1429,14 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 					}
 					onPress={() => setSelectedComponent('counter')}
 				>
-					<Text style={[styles.navigationBtnText]}>Wynik</Text>
+					<Text
+						style={[
+							styles.navigationBtnText,
+							selectedComponent === 'counter' && styles.selectedNavigationBtnText,
+						]}
+					>
+						Wynik
+					</Text>
 				</Pressable>
 				<Pressable
 					style={
@@ -1439,7 +1446,14 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 					}
 					onPress={() => setSelectedComponent('stats')}
 				>
-					<Text style={styles.navigationBtnText}>Statystyki</Text>
+					<Text
+						style={[
+							styles.navigationBtnText,
+							selectedComponent === 'stats' && styles.selectedNavigationBtnText,
+						]}
+					>
+						Statystyki
+					</Text>
 				</Pressable>
 				<Pressable
 					style={
@@ -1449,13 +1463,16 @@ const X01GameScoringScreen = ({ route, navigation }) => {
 					}
 					onPress={() => setSelectedComponent('settings')}
 				>
-					<Text style={styles.navigationBtnText}>Ustawienia</Text>
+					<Text
+						style={[
+							styles.navigationBtnText,
+							selectedComponent === 'settings' && styles.selectedNavigationBtnText,
+						]}
+					>
+						Ustawienia
+					</Text>
 				</Pressable>
 			</View>
-
-			{matchFormat ? (
-				<Text style={styles.matchFormatLabel}>{formatScoringDistanceLabel(matchFormat)}</Text>
-			) : null}
 
 			{(showSelfOfflineBanner || syncPending) && (
 				<View style={styles.presenceBanner}>

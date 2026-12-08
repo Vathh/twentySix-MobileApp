@@ -13,11 +13,12 @@ import {
 	resolveScopeKey,
 } from '../../helpers/gameScoring/legStats';
 import { colors } from '../../theme/colors';
+import { scaleSize } from '../../theme/uiScale';
 
 const StatsSingleRow = ({ title, value }) => {
 	const display = value == null || value === '' ? '-' : String(value);
 	return (
-		<View style={[styles.row, styles.lightRow]}>
+		<View style={styles.singleRow}>
 			<Text style={styles.singleRowTitle}>{title}</Text>
 			<Text style={styles.singleRowValue}>{display}</Text>
 		</View>
@@ -32,30 +33,31 @@ const ScopeChips = ({ scopes, selectedKey, onSelect }) => {
 	}
 
 	return (
-		<ScrollView
-			horizontal
-			showsHorizontalScrollIndicator={false}
-			style={styles.scopeBarScroll}
-			contentContainerStyle={styles.scopeBarContent}
-		>
-			{scopes.map((scope) => {
-				const active = scope.key === selectedKey;
-				return (
-					<Pressable
-						key={scope.key}
-						style={[styles.scopeChip, active && styles.scopeChipActive]}
-						onPress={() => onSelect(scope.key)}
-					>
-						<Text
-							style={[styles.scopeChipText, active && styles.scopeChipTextActive]}
-							numberOfLines={1}
+		<View style={styles.chipTrack}>
+			<ScrollView
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				contentContainerStyle={styles.chipTrackContent}
+			>
+				{scopes.map((scope) => {
+					const active = scope.key === selectedKey;
+					return (
+						<Pressable
+							key={scope.key}
+							style={[styles.chip, active && styles.chipActive]}
+							onPress={() => onSelect(scope.key)}
 						>
-							{scope.label}
-						</Text>
-					</Pressable>
-				);
-			})}
-		</ScrollView>
+							<Text
+								style={[styles.chipText, active && styles.chipTextActive]}
+								numberOfLines={1}
+							>
+								{scope.label}
+							</Text>
+						</Pressable>
+					);
+				})}
+			</ScrollView>
+		</View>
 	);
 };
 
@@ -114,6 +116,18 @@ const PlayerStatsDetail = ({ playerState, scope }) => {
 	);
 };
 
+const TwoPlayerHeader = ({ players }) => (
+	<View style={styles.headerCard}>
+		<Text style={styles.headerText} numberOfLines={1}>
+			{players[0]?.name ?? 'Gracz'}
+		</Text>
+		<View style={styles.headerCenterSlot} />
+		<Text style={styles.headerText} numberOfLines={1}>
+			{players[1]?.name ?? 'Gracz'}
+		</Text>
+	</View>
+);
+
 const TwoPlayerMatchStats = ({ players, s0, s1 }) => {
 	const player1BestLegAverage =
 		s0?.legsAverages?.length > 0 ? Math.max(...s0.legsAverages) : null;
@@ -128,16 +142,8 @@ const TwoPlayerMatchStats = ({ players, s0, s1 }) => {
 	const player2Stats = buildAchievementStats(s1, { kind: 'match' });
 
 	return (
-		<>
-			<View style={[styles.row, styles.darkRow]}>
-				<View style={styles.leftRowSide}>
-					<Text style={styles.headerText} />
-				</View>
-				<View style={styles.rightRowSide}>
-					<Text style={styles.headerText}>{players[0]?.name ?? 'Gracz'}</Text>
-					<Text style={styles.headerText}>{players[1]?.name ?? 'Gracz'}</Text>
-				</View>
-			</View>
+		<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.scrollContent}>
+			<TwoPlayerHeader players={players} />
 
 			<StatsTitleRow title="Średnia (3 lotki)" />
 
@@ -174,7 +180,7 @@ const TwoPlayerMatchStats = ({ players, s0, s1 }) => {
 			<StatsRow title="100+" player1Value={player1Stats.plus100} player2Value={player2Stats.plus100} />
 			<StatsRow title="140+" player1Value={player1Stats.plus140} player2Value={player2Stats.plus140} />
 			<StatsRow title="180" player1Value={player1Stats.max} player2Value={player2Stats.max} />
-		</>
+		</ScrollView>
 	);
 };
 
@@ -183,16 +189,8 @@ const TwoPlayerLegStats = ({ players, s0, s1, scope }) => {
 	const player2Stats = buildAchievementStats(s1, scope);
 
 	return (
-		<>
-			<View style={[styles.row, styles.darkRow]}>
-				<View style={styles.leftRowSide}>
-					<Text style={styles.headerText} />
-				</View>
-				<View style={styles.rightRowSide}>
-					<Text style={styles.headerText}>{players[0]?.name ?? 'Gracz'}</Text>
-					<Text style={styles.headerText}>{players[1]?.name ?? 'Gracz'}</Text>
-				</View>
-			</View>
+		<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.scrollContent}>
+			<TwoPlayerHeader players={players} />
 
 			<StatsTitleRow title="Średnia (3 lotki)" />
 
@@ -214,7 +212,7 @@ const TwoPlayerLegStats = ({ players, s0, s1, scope }) => {
 			<StatsRow title="100+" player1Value={player1Stats.plus100} player2Value={player2Stats.plus100} />
 			<StatsRow title="140+" player1Value={player1Stats.plus140} player2Value={player2Stats.plus140} />
 			<StatsRow title="180" player1Value={player1Stats.max} player2Value={player2Stats.max} />
-		</>
+		</ScrollView>
 	);
 };
 
@@ -246,7 +244,7 @@ const Stats = ({ players, playerStates, matchFinished = false, currentLegNumber 
 		return (
 			<View style={styles.container}>
 				{scopeChips}
-				<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.multiScroll}>
+				<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.scrollContent}>
 					<PlayerStatsDetail playerState={playerStates?.[0]} scope={scope} />
 				</ScrollView>
 			</View>
@@ -275,28 +273,29 @@ const Stats = ({ players, playerStates, matchFinished = false, currentLegNumber 
 	return (
 		<View style={styles.container}>
 			{scopeChips}
-			<ScrollView
-				horizontal
-				showsHorizontalScrollIndicator={false}
-				style={styles.tabBarScroll}
-				contentContainerStyle={styles.tabBarContent}
-			>
-				{players?.map((p, i) => (
-					<Pressable
-						key={i}
-						style={[styles.tab, i === safeIndex && styles.tabActive]}
-						onPress={() => setActivePlayerIndex(i)}
-					>
-						<Text
-							style={[styles.tabText, i === safeIndex && styles.tabTextActive]}
-							numberOfLines={1}
+			<View style={styles.chipTrack}>
+				<ScrollView
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					contentContainerStyle={styles.chipTrackContent}
+				>
+					{players?.map((p, i) => (
+						<Pressable
+							key={i}
+							style={[styles.chip, i === safeIndex && styles.chipActive]}
+							onPress={() => setActivePlayerIndex(i)}
 						>
-							{p?.name ?? `Gracz ${i + 1}`}
-						</Text>
-					</Pressable>
-				))}
-			</ScrollView>
-			<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.multiScroll}>
+							<Text
+								style={[styles.chipText, i === safeIndex && styles.chipTextActive]}
+								numberOfLines={1}
+							>
+								{p?.name ?? `Gracz ${i + 1}`}
+							</Text>
+						</Pressable>
+					))}
+				</ScrollView>
+			</View>
+			<ScrollView style={styles.tabPanelScroll} contentContainerStyle={styles.scrollContent}>
 				<PlayerStatsDetail playerState={playerStates?.[safeIndex]} scope={scope} />
 			</ScrollView>
 		</View>
@@ -306,124 +305,105 @@ const Stats = ({ players, playerStates, matchFinished = false, currentLegNumber 
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
+		backgroundColor: colors.bg,
 	},
-	row: {
-		flexDirection: 'row',
-		paddingLeft: 10,
-		paddingTop: 4,
-		paddingBottom: 4,
+	scrollContent: {
+		paddingTop: scaleSize(4),
+		paddingBottom: scaleSize(28),
 	},
-	darkRow: {
-		backgroundColor: colors.scrimMild,
-		borderBottomWidth: 1,
-		borderBottomColor: colors.accentHover,
+	chipTrack: {
+		marginHorizontal: scaleSize(12),
+		marginTop: scaleSize(8),
+		marginBottom: scaleSize(4),
+		padding: scaleSize(4),
+		borderRadius: scaleSize(12),
+		backgroundColor: colors.bgDeep,
+		borderWidth: 1,
+		borderColor: colors.border,
 	},
-	lightRow: {
-		backgroundColor: colors.scrimSoft,
-		borderBottomWidth: 0.5,
-		borderBottomColor: colors.accentHover,
+	chipTrackContent: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
-		paddingHorizontal: 10,
-		paddingVertical: 6,
+		gap: scaleSize(4),
+		paddingRight: scaleSize(4),
 	},
-	leftRowSide: {
-		flex: 1,
+	chip: {
+		paddingHorizontal: scaleSize(14),
+		paddingVertical: scaleSize(9),
+		borderRadius: scaleSize(9),
+		maxWidth: scaleSize(160),
 	},
-	rightRowSide: {
+	chipActive: {
+		backgroundColor: colors.bgElevated,
+		borderWidth: 1,
+		borderColor: colors.accentBorder,
+	},
+	chipText: {
+		color: colors.textDim,
+		fontSize: scaleSize(13),
+		fontWeight: '600',
+	},
+	chipTextActive: {
+		color: colors.accent,
+		fontWeight: '700',
+	},
+	headerCard: {
 		flexDirection: 'row',
-		flex: 1,
+		alignItems: 'center',
+		marginHorizontal: scaleSize(12),
+		marginTop: scaleSize(8),
+		marginBottom: scaleSize(4),
+		paddingVertical: scaleSize(12),
+		paddingHorizontal: scaleSize(12),
+		borderRadius: scaleSize(14),
+		backgroundColor: colors.bgElevated,
+		borderWidth: 1,
+		borderColor: colors.border,
+		gap: scaleSize(8),
+	},
+	headerCenterSlot: {
+		flex: 1.4,
 	},
 	headerText: {
 		flex: 1,
 		textAlign: 'center',
-		color: colors.text,
-		fontSize: 16,
-	},
-	multiScroll: {
-		paddingBottom: 24,
-	},
-	scopeBarScroll: {
-		maxHeight: 48,
-		flexGrow: 0,
-		borderBottomWidth: 1,
-		borderBottomColor: colors.accentHover,
-		backgroundColor: colors.scrimMild,
-	},
-	scopeBarContent: {
-		paddingHorizontal: 8,
-		paddingVertical: 6,
-		gap: 8,
-		flexDirection: 'row',
-		alignItems: 'center',
-	},
-	scopeChip: {
-		paddingHorizontal: 14,
-		paddingVertical: 8,
-		borderRadius: 20,
-		backgroundColor: colors.borderSoft,
-	},
-	scopeChipActive: {
-		backgroundColor: colors.accent,
-	},
-	scopeChipText: {
-		color: colors.textMuted,
-		fontSize: 14,
-		fontWeight: '600',
-	},
-	scopeChipTextActive: {
-		color: colors.onAccent,
-	},
-	tabBarScroll: {
-		maxHeight: 48,
-		flexGrow: 0,
-		borderBottomWidth: 1,
-		borderBottomColor: colors.accentHover,
-		backgroundColor: colors.scrimMild,
-	},
-	tabBarContent: {
-		paddingHorizontal: 8,
-		paddingVertical: 6,
-		gap: 8,
-		flexDirection: 'row',
-		alignItems: 'center',
-	},
-	tab: {
-		paddingHorizontal: 14,
-		paddingVertical: 8,
-		borderRadius: 20,
-		backgroundColor: colors.borderSoft,
-		maxWidth: 140,
-	},
-	tabActive: {
-		backgroundColor: colors.accent,
-	},
-	tabText: {
-		color: colors.textMuted,
-		fontSize: 14,
-		fontWeight: '600',
-	},
-	tabTextActive: {
-		color: colors.onAccent,
+		color: colors.accent,
+		fontSize: scaleSize(14),
+		fontWeight: '800',
 	},
 	tabPanelScroll: {
 		flex: 1,
 	},
 	playerDetail: {
-		paddingTop: 4,
+		paddingTop: scaleSize(2),
+	},
+	singleRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		marginHorizontal: scaleSize(12),
+		marginBottom: scaleSize(6),
+		paddingVertical: scaleSize(12),
+		paddingHorizontal: scaleSize(14),
+		borderRadius: scaleSize(12),
+		backgroundColor: colors.bgElevated,
+		borderWidth: 1,
+		borderColor: colors.border,
+		gap: scaleSize(12),
 	},
 	singleRowTitle: {
 		flex: 1,
-		color: colors.text,
-		fontSize: 15,
+		color: colors.textSecondary,
+		fontSize: scaleSize(14),
+		fontWeight: '600',
 	},
 	singleRowValue: {
-		minWidth: 72,
+		minWidth: scaleSize(72),
 		textAlign: 'right',
 		color: colors.text,
-		fontSize: 15,
-		fontWeight: '600',
+		fontSize: scaleSize(16),
+		fontWeight: '800',
+		fontVariant: ['tabular-nums'],
 	},
 });
 

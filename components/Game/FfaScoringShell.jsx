@@ -3,7 +3,6 @@ import { Text, View } from 'react-native';
 import GameFinishedModal from './GameFinishedModal';
 import GameScoringModals from './GameScoringModals';
 import { gameScoringScreenStyles as styles } from './GameScoringScreen.styles';
-import { colors } from '../../theme/colors';
 import { scaleSize } from '../../theme/uiScale';
 
 /**
@@ -42,8 +41,8 @@ export default function FfaScoringShell({
 			<GameFinishedModal {...finishedModalProps} />
 
 			{!isModalVisible && title ? (
-				<View style={{ paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8) }}>
-					<Text style={{ color: colors.textDim, textAlign: 'center', fontSize: scaleSize(13) }}>
+				<View style={styles.ffaShellTitleWrap}>
+					<Text style={styles.ffaShellTitle}>
 						{title}
 						{syncEnabled
 							? ` · ${lobbyScoringMode === 'each_own' ? 'online' : '1 urządzenie'}`
@@ -54,8 +53,8 @@ export default function FfaScoringShell({
 			) : null}
 
 			{isSpectator ? (
-				<View style={{ padding: scaleSize(16) }}>
-					<Text style={{ color: colors.textMuted, textAlign: 'center', fontSize: scaleSize(15) }}>
+				<View style={styles.ffaSpectatorWrap}>
+					<Text style={styles.ffaSpectatorText}>
 						Tryb jednego urządzenia — wynik wpisuje host. Widzisz stan na żywo.
 					</Text>
 				</View>

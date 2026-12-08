@@ -61,7 +61,7 @@ export default {
 	borderSoft: 'rgba(255,255,255,0.08)',
 	borderStrong: 'rgba(255,255,255,0.32)',
 
-	perDartAccent: '#38BDF8',
+	perDartAccent: '#F59E0B',
 
 	errorBannerBg: '#4A1D1D',
 	errorBannerText: '#FECACA',

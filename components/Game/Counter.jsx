@@ -1,11 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Dimensions, StyleSheet, Text, View, Pressable, ScrollView } from 'react-native'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import {
+  Animated,
+  Dimensions,
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+  ScrollView,
+} from 'react-native'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { mainCounterBoost } from '../../theme/uiScaleMath'
-import { getUiScale } from '../../theme/uiScale'
+import { getUiScale, scaleSize } from '../../theme/uiScale'
 import { SCORING_MODES } from '../../hooks/useGameSettings'
 import { formatAverage, hasAverage } from '../../helpers/formatAverage'
-import { formatDartLabel } from '../../helpers/formatDartLabel'
-import { isSingleSetFormat, normalizeMatchFormat } from '../../helpers/matchFormat/matchFormat'
+import { formatDartLabel, sumVisitDartLabels } from '../../helpers/formatDartLabel'
+import {
+  formatScoringRaceLabel,
+  isSingleSetFormat,
+  normalizeMatchFormat,
+} from '../../helpers/matchFormat/matchFormat'
 import {
   legScoreInSetForDisplay,
   matchScoreForDisplay,
@@ -77,6 +90,7 @@ const Counter = ({
 }) => {
   const format = normalizeMatchFormat(matchFormat);
   const unitLabel = scoreUnitLabel(format);
+  const raceLabel = formatScoringRaceLabel(format);
   const multiSet = !isSingleSetFormat(format);
   const N = players?.length ?? 0;
   const isOnePlayer = N === 1;
@@ -87,46 +101,132 @@ const Counter = ({
   const checkScore = Number(playerStates?.[currentPlayerIndex]?.score);
   const checkEnabled = !inputDisabled && canFinishWithCheck(checkScore);
   const canPressOpponentName = typeof onPressOpponentName === 'function';
+  const throwerSlide = useRef(new Animated.Value(currentPlayerIndex === 1 ? 1 : 0)).current;
+  const throwerIndexRef = useRef(currentPlayerIndex);
+  const [scoresRowWidth, setScoresRowWidth] = useState(0);
+  const multiScrollRef = useRef(null);
+  const rowOffsetsRef = useRef({});
+  const multiScrollYRef = useRef(0);
+  const multiScrollRafRef = useRef(null);
 
-  const renderH2hPlayerName = (index, label) => {
+  useEffect(() => {
+    if (throwerIndexRef.current === currentPlayerIndex) {
+      return undefined;
+    }
+    throwerIndexRef.current = currentPlayerIndex;
+    const animation = Animated.timing(throwerSlide, {
+      toValue: currentPlayerIndex === 1 ? 1 : 0,
+      duration: 320,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [currentPlayerIndex, throwerSlide]);
+
+  const throwerMarkerTranslateX = useMemo(
+    () =>
+      throwerSlide.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, Math.max(0, scoresRowWidth / 2)],
+      }),
+    [throwerSlide, scoresRowWidth],
+  );
+
+  const smoothScrollMultiListTo = (targetY) => {
+    const node = multiScrollRef.current;
+    if (!node) return;
+    if (multiScrollRafRef.current != null) {
+      cancelAnimationFrame(multiScrollRafRef.current);
+      multiScrollRafRef.current = null;
+    }
+    const startY = multiScrollYRef.current;
+    const delta = targetY - startY;
+    if (Math.abs(delta) < 1) {
+      return;
+    }
+    // Stały, spokojny czas w obie strony (w dół wcześniej wyglądało na strzał).
+    const ms = 900;
+    const startedAt = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - startedAt) / ms);
+      const eased = 1 - (1 - t) ** 3;
+      const nextY = startY + delta * eased;
+      multiScrollYRef.current = nextY;
+      node.scrollTo({ y: nextY, animated: false });
+      if (t < 1) {
+        multiScrollRafRef.current = requestAnimationFrame(step);
+      } else {
+        multiScrollRafRef.current = null;
+      }
+    };
+    multiScrollRafRef.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => () => {
+    if (multiScrollRafRef.current != null) {
+      cancelAnimationFrame(multiScrollRafRef.current);
+    }
+  }, []);
+
+  const renderH2hPlayerBlock = (index, name, dartsThrown, align = 'left') => {
     const canPress = canPressOpponentName && index !== currentPlayerIndex;
     const isThrower = index === currentPlayerIndex;
-    const text = (
-      <Text
-        style={[
-          styles.playerText,
-          isThrower && styles.goldText,
-          canPress && styles.playerTextSwitchable,
-        ]}
-        numberOfLines={1}
-        adjustsFontSizeToFit={counterBoost > 1}
-        minimumFontScale={0.65}
-      >
-        {label}
-      </Text>
+    const dartsColor = isThrower ? colors.accent : colors.textDim;
+    const block = (
+      <View style={[styles.playerBlock, align === 'right' && styles.playerBlockRight]}>
+        <Text
+          style={[
+            styles.playerText,
+            align === 'right' && styles.playerTextRight,
+            isThrower && styles.goldText,
+            canPress && styles.playerTextSwitchable,
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit={counterBoost > 1}
+          minimumFontScale={0.65}
+        >
+          {name}
+        </Text>
+        <View style={[styles.playerDartsRow, align === 'right' && styles.playerDartsRowRight]}>
+          <MaterialCommunityIcons
+            name="bullseye-arrow"
+            size={scaleSize(12)}
+            color={dartsColor}
+          />
+          <Text style={[styles.playerDartsText, isThrower && styles.playerDartsTextActive]}>
+            {dartsThrown ?? 0}
+          </Text>
+        </View>
+      </View>
     );
     if (!canPress) {
-      return text;
+      return block;
     }
     return (
       <Pressable
         onPress={() => onPressOpponentName(index)}
         accessibilityRole="button"
-        accessibilityLabel={`Zmień rozpoczynającego na ${label}`}
+        accessibilityLabel={`Zmień rozpoczynającego na ${name}`}
       >
-        {text}
+        {block}
       </Pressable>
     );
   };
-  const multiScrollRef = useRef(null);
-  const rowOffsetsRef = useRef({});
-
   useEffect(() => {
-    if (isTwoPlayer || N < 3) return;
+    if (isTwoPlayer || N < 3) return undefined;
     const y = rowOffsetsRef.current[currentPlayerIndex];
-    if (y != null && multiScrollRef.current) {
-      multiScrollRef.current.scrollTo({ y: Math.max(0, y - 8), animated: true });
-    }
+    if (y == null) return undefined;
+    const targetY = Math.max(0, y - 8);
+    const timer = setTimeout(() => {
+      smoothScrollMultiListTo(targetY);
+    }, 32);
+    return () => {
+      clearTimeout(timer);
+      if (multiScrollRafRef.current != null) {
+        cancelAnimationFrame(multiScrollRafRef.current);
+        multiScrollRafRef.current = null;
+      }
+    };
   }, [currentPlayerIndex, isTwoPlayer, N]);
   const padDisabledStyle = oneDeviceSpectator
     ? { opacity: 0.35 }
@@ -232,6 +332,19 @@ const Counter = ({
     return st?.lastVisitDartLabels ?? [];
   };
 
+  const getVisitDartSum = (playerIndex) => {
+    const labels = getVisitDartLabels(playerIndex);
+    if (!labels.length) return null;
+    if (playerIndex === currentPlayerIndex && canInput) {
+      const fromScores = dartScores
+        .slice(0, labels.length)
+        .reduce((sum, points) => sum + points, 0);
+      // Lokalny pad ma pierwszeństwo; 0 przy samych missach / sync bez scores → etykiety.
+      if (fromScores > 0) return fromScores;
+    }
+    return sumVisitDartLabels(labels);
+  };
+
   const renderLocalVisitRemainingOverlay = (playerIndex) => {
     if (!isPerDart) return null;
     if (playerIndex !== currentPlayerIndex || !canInput) return null;
@@ -247,11 +360,15 @@ const Counter = ({
 
   const renderLocalVisitRemaining = (playerIndex, variant = 'twoPlayer') => {
     if (!isPerDart || variant === 'twoPlayer') return null;
-    if (playerIndex !== currentPlayerIndex || !canInput) return null;
+    const isActiveSlot = playerIndex === currentPlayerIndex && canInput;
     const mainScore = playerStates[playerIndex]?.score ?? 501;
     const displayValue = localVisitRemaining ?? mainScore;
     return (
-      <TickingScore value={displayValue} style={styles.localVisitRemainingTextMulti} />
+      <View style={styles.multiHelperSlot}>
+        {isActiveSlot ? (
+          <TickingScore value={displayValue} style={styles.localVisitRemainingTextMulti} />
+        ) : null}
+      </View>
     );
   };
 
@@ -269,6 +386,7 @@ const Counter = ({
       if (!labels.length) {
         return overlay ? null : <View style={styles.visitDartsUnderScoreSpacer} />;
       }
+      const visitSum = getVisitDartSum(playerIndex);
       return (
         <View
           style={[
@@ -287,6 +405,17 @@ const Counter = ({
           >
             {labels.join(' · ')}
           </Text>
+          {visitSum != null ? (
+            <Text
+              style={[
+                styles.visitDartsSumText,
+                alignRight && styles.visitDartsAccentTextRight,
+              ]}
+              numberOfLines={1}
+            >
+              {String(visitSum)}
+            </Text>
+          ) : null}
         </View>
       );
     }
@@ -308,7 +437,7 @@ const Counter = ({
       >
         <Text
           style={[
-            styles.visitDartsAccentText,
+            styles.visitDartsSumText,
             alignRight && styles.visitDartsAccentTextRight,
           ]}
           numberOfLines={1}
@@ -322,16 +451,22 @@ const Counter = ({
   const renderVisitDartsColumn = (playerIndex) => {
     if (isPerDart) {
       const labels = getVisitDartLabels(playerIndex);
+      const visitSum = getVisitDartSum(playerIndex);
       return (
         <View style={styles.visitDartsColumn}>
           {labels.length === 0 ? (
             <View style={styles.visitDartsColumnSpacer} />
           ) : (
-            labels.map((label, idx) => (
-              <Text key={`${playerIndex}-${idx}-${label}`} style={styles.visitDartsColumnText}>
-                {label}
-              </Text>
-            ))
+            <>
+              {labels.map((label, idx) => (
+                <Text key={`${playerIndex}-${idx}-${label}`} style={styles.visitDartsColumnText}>
+                  {label}
+                </Text>
+              ))}
+              {visitSum != null ? (
+                <Text style={styles.visitDartsColumnSumText}>{String(visitSum)}</Text>
+              ) : null}
+            </>
           )}
         </View>
       );
@@ -349,18 +484,36 @@ const Counter = ({
     );
   };
 
+  const renderDartNumBtn = (n) => (
+    <Pressable
+      key={n}
+      style={({ pressed }) => [styles.dartNumBtn, pressed && styles.padKeyPressed]}
+      onPress={() => applyDartValue(n)}
+    >
+      <Text style={styles.dartNumText}>{n}</Text>
+    </Pressable>
+  );
+
   const dartPad = (
     <View style={[styles.dartPad, padDisabledStyle]} pointerEvents={inputDisabled ? 'none' : 'auto'}>
       <View style={styles.dartModRow}>
         <View style={styles.dartModLeft}>
           <Pressable
-            style={[styles.dartModBtn, modifier === 'double' && styles.dartModBtnActive]}
+            style={({ pressed }) => [
+              styles.dartModBtn,
+              modifier === 'double' && styles.dartModBtnActive,
+              pressed && styles.padKeyPressed,
+            ]}
             onPress={() => setModifier((m) => (m === 'double' ? null : 'double'))}
           >
             <Text style={[styles.dartModText, modifier === 'double' && styles.dartModTextActive]}>D</Text>
           </Pressable>
           <Pressable
-            style={[styles.dartModBtn, modifier === 'triple' && styles.dartModBtnActive]}
+            style={({ pressed }) => [
+              styles.dartModBtn,
+              modifier === 'triple' && styles.dartModBtnActive,
+              pressed && styles.padKeyPressed,
+            ]}
             onPress={() => setModifier((m) => (m === 'triple' ? null : 'triple'))}
           >
             <Text style={[styles.dartModText, modifier === 'triple' && styles.dartModTextActive]}>T</Text>
@@ -369,13 +522,17 @@ const Counter = ({
         <View style={styles.dartBullCenter}>
           <View style={styles.dartZeroBullRow}>
             <Pressable
-              style={styles.dartZeroBtn}
+              style={({ pressed }) => [styles.dartZeroBtn, pressed && styles.padKeyPressed]}
               onPress={() => applyDartValue(0)}
             >
               <Text style={styles.dartZeroText}>0</Text>
             </Pressable>
             <Pressable
-              style={[styles.dartBullBtn, modifier === 'triple' && styles.dartBullBtnDisabled]}
+              style={({ pressed }) => [
+                styles.dartBullBtn,
+                modifier === 'triple' && styles.dartBullBtnDisabled,
+                pressed && modifier !== 'triple' && styles.padKeyPressed,
+              ]}
               onPress={modifier === 'triple' ? undefined : () => applyDartValue(25)}
               disabled={modifier === 'triple'}
             >
@@ -384,7 +541,11 @@ const Counter = ({
           </View>
         </View>
         <Pressable
-          style={[styles.dartUndoBtn, inputDisabled && styles.dartUndoBtnDisabled]}
+          style={({ pressed }) => [
+            styles.dartUndoBtn,
+            inputDisabled && styles.dartUndoBtnDisabled,
+            pressed && !inputDisabled && styles.padKeyPressed,
+          ]}
           onPress={handleUndoSingleDart}
           disabled={inputDisabled}
         >
@@ -392,85 +553,81 @@ const Counter = ({
         </Pressable>
       </View>
       <View style={styles.dartNumbersRow}>
-        {[20, 19, 18, 17, 16].map((n) => (
-          <Pressable key={n} style={styles.dartNumBtn} onPress={() => applyDartValue(n)}>
-            <Text style={styles.dartNumText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[20, 19, 18, 17, 16].map(renderDartNumBtn)}
       </View>
       <View style={styles.dartNumbersRow}>
-        {[15, 14, 13, 12, 11].map((n) => (
-          <Pressable key={n} style={styles.dartNumBtn} onPress={() => applyDartValue(n)}>
-            <Text style={styles.dartNumText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[15, 14, 13, 12, 11].map(renderDartNumBtn)}
       </View>
       <View style={styles.dartNumbersRow}>
-        {[10, 9, 8, 7, 6].map((n) => (
-          <Pressable key={n} style={styles.dartNumBtn} onPress={() => applyDartValue(n)}>
-            <Text style={styles.dartNumText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[10, 9, 8, 7, 6].map(renderDartNumBtn)}
       </View>
       <View style={styles.dartNumbersRow}>
-        {[5, 4, 3, 2, 1].map((n) => (
-          <Pressable key={n} style={styles.dartNumBtn} onPress={() => applyDartValue(n)}>
-            <Text style={styles.dartNumText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[5, 4, 3, 2, 1].map(renderDartNumBtn)}
       </View>
     </View>
+  );
+
+  const renderNumBtn = (n, opts = {}) => (
+    <Pressable
+      key={String(n)}
+      style={({ pressed }) => [
+        styles.countNumber,
+        opts.accent && styles.countNumberAccent,
+        opts.muted && styles.countNumberMuted,
+        pressed && styles.padKeyPressed,
+      ]}
+      onPress={opts.onPress}
+    >
+      <Text
+        style={[
+          styles.countNumberText,
+          opts.accent && styles.countNumberTextAccent,
+          opts.muted && styles.countNumberTextMuted,
+        ]}
+      >
+        {n}
+      </Text>
+    </Pressable>
   );
 
   const numPad = (
     <View style={[styles.countContainer, padDisabledStyle]} pointerEvents={inputDisabled ? 'none' : 'auto'}>
       <View style={styles.countRow}>
-        {[1, 2, 3].map((n) => (
-          <Pressable key={n} style={styles.countNumber} onPress={() => handleNumberBtn(String(n))}>
-            <Text style={styles.countNumberText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[1, 2, 3].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
       <View style={styles.countRow}>
-        {[4, 5, 6].map((n) => (
-          <Pressable key={n} style={styles.countNumber} onPress={() => handleNumberBtn(String(n))}>
-            <Text style={styles.countNumberText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[4, 5, 6].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
       <View style={styles.countRow}>
-        {[7, 8, 9].map((n) => (
-          <Pressable key={n} style={styles.countNumber} onPress={() => handleNumberBtn(String(n))}>
-            <Text style={styles.countNumberText}>{n}</Text>
-          </Pressable>
-        ))}
+        {[7, 8, 9].map((n) => renderNumBtn(n, { onPress: () => handleNumberBtn(String(n)) }))}
       </View>
       <View style={styles.countRow}>
-        <Pressable style={styles.countNumber} onPress={handleClearBtn}>
-          <Text style={styles.countNumberText}>C</Text>
-        </Pressable>
-        <Pressable style={styles.countNumber} onPress={() => handleNumberBtn('0')}>
-          <Text style={styles.countNumberText}>0</Text>
-        </Pressable>
-        <Pressable style={styles.countNumber} onPress={handleOkBtn}>
-          <Text style={styles.countNumberText}>OK</Text>
-        </Pressable>
+        {renderNumBtn('C', { muted: true, onPress: () => handleClearBtn?.() })}
+        {renderNumBtn('0', { onPress: () => handleNumberBtn('0') })}
+        {renderNumBtn('OK', { accent: true, onPress: () => handleOkBtn?.() })}
       </View>
     </View>
   );
 
-  const scoreDisplayText =
-    resultEdited || currentResult > 0 ? String(currentResult) : 'Wprowadź wynik';
+  const scoreHasValue = resultEdited || currentResult > 0;
+  const scoreDisplayText = scoreHasValue ? String(currentResult) : 'Wprowadź wynik';
   const scoreSection = (
     <View style={styles.scoreContainer}>
       <View style={styles.score}>
-        <Text style={styles.scoreText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <Text
+          style={[styles.scoreText, !scoreHasValue && styles.scoreTextPlaceholder]}
+          numberOfLines={1}
+        >
           {scoreDisplayText}
         </Text>
       </View>
       <View style={styles.actionButtonsRow}>
         <Pressable
-          style={[styles.checkBtn, !checkEnabled && styles.checkBtnDisabled]}
+          style={({ pressed }) => [
+            styles.checkBtn,
+            !checkEnabled && styles.checkBtnDisabled,
+            pressed && checkEnabled && styles.padKeyPressed,
+          ]}
           onPress={() => handleCheckBtn?.()}
           disabled={!checkEnabled}
           accessibilityRole="button"
@@ -479,16 +636,19 @@ const Counter = ({
           <Text style={styles.checkBtnText} numberOfLines={1}>Check</Text>
         </Pressable>
         <Pressable
-          style={styles.remainingBtn}
+          style={({ pressed }) => [styles.remainingBtn, pressed && styles.padKeyPressed]}
           onPress={() => handleRemainingBtn?.()}
           accessibilityRole="button"
-          accessibilityLabel="Zostało"
+          accessibilityLabel="Left — wpisz ile pozostało na liczniku"
         >
           <Text style={styles.remainingText} numberOfLines={1}>
-            Zostało
+            Left
           </Text>
         </Pressable>
-        <Pressable style={styles.undoBtn} onPress={handleUndoBtn}>
+        <Pressable
+          style={({ pressed }) => [styles.undoBtn, pressed && styles.padKeyPressed]}
+          onPress={handleUndoBtn}
+        >
           <Text style={styles.undoText} numberOfLines={1}>Cofnij</Text>
         </Pressable>
       </View>
@@ -548,11 +708,12 @@ const Counter = ({
       <View style={styles.container}>
         <View style={styles.resultContainer}>
           <View style={styles.player1Container}>
-            <Text style={styles.playerText}>{p0?.name ?? 'Gracz'} ({s0?.dartsThrown ?? 0})</Text>
+            {renderH2hPlayerBlock(0, p0?.name ?? 'Gracz', s0?.dartsThrown ?? 0, 'left')}
           </View>
           <View style={styles.legsContainer}>
             {multiSet ? (
               <View style={styles.legsCenterColumn}>
+                <Text style={styles.legsRaceLabel}>{raceLabel}</Text>
                 <Text style={styles.legsSetLabel}>SET {currentSetNumber}</Text>
                 <Text style={styles.legsInSetScore}>
                   {legScoreInSetForDisplay(s0)} {unitLabel}
@@ -561,7 +722,10 @@ const Counter = ({
             ) : (
               <>
                 <Text style={styles.legsResultText}>{setScore0}</Text>
-                <Text style={styles.legsText}>{unitLabel}</Text>
+                <View style={styles.legsCenterColumn}>
+                  <Text style={styles.legsRaceLabel}>{raceLabel}</Text>
+                  <Text style={styles.legsText}>{unitLabel}</Text>
+                </View>
               </>
             )}
           </View>
@@ -570,11 +734,19 @@ const Counter = ({
         <View style={styles.countersContainer}>
           <View style={styles.countersScoresRow}>
             <View style={styles.counterContainer}>
+              <View style={styles.throwerMarkerWrap}>
+                <MaterialCommunityIcons
+                  name="chevron-down"
+                  size={scaleSize(56)}
+                  color={colors.accent}
+                  style={styles.throwerMarkerIcon}
+                />
+              </View>
               <View style={[styles.counterScoreStack, isPerDart && styles.counterScoreStackOverlayRoot]}>
                 {renderLocalVisitRemainingOverlay(0)}
                 <TickingScore
                   value={s0?.score ?? 501}
-                  style={[styles.counterText, styles.counterTextNoFlex, stableCounterText, currentPlayerIndex === 0 && styles.goldText]}
+                  style={[styles.counterText, styles.counterTextNoFlex, stableCounterText]}
                   numberOfLines={1}
                 />
                 {renderVisitDartsUnderScore(0, { overlay: isPerDart })}
@@ -612,11 +784,12 @@ const Counter = ({
       <View style={styles.container}>
         <View style={styles.resultContainer}>
           <View style={styles.player1Container}>
-            {renderH2hPlayerName(0, `${p0?.name ?? 'Gracz'} (${s0?.dartsThrown ?? 0})`)}
+            {renderH2hPlayerBlock(0, p0?.name ?? 'Gracz', s0?.dartsThrown ?? 0, 'left')}
           </View>
           <View style={styles.legsContainer}>
             <Text style={styles.legsResultText}>{setScore0}</Text>
             <View style={styles.legsCenterColumn}>
+              <Text style={styles.legsRaceLabel}>{raceLabel}</Text>
               {multiSet ? (
                 <>
                   <Text style={styles.legsSetLabel}>SET {currentSetNumber}</Text>
@@ -631,7 +804,7 @@ const Counter = ({
             <Text style={styles.legsResultText}>{setScore1}</Text>
           </View>
           <View style={styles.player2Container}>
-            {renderH2hPlayerName(1, `(${s1?.dartsThrown ?? 0}) ${p1?.name ?? 'Gracz'}`)}
+            {renderH2hPlayerBlock(1, p1?.name ?? 'Gracz', s1?.dartsThrown ?? 0, 'right')}
           </View>
         </View>
         {canPressOpponentName ? (
@@ -641,8 +814,34 @@ const Counter = ({
         ) : null}
 
         <View style={styles.countersContainer}>
-          <View style={[styles.countersScoresRow, showLegVisitTable && styles.countersScoresRowCompact]}>
+          <View
+            style={[styles.countersScoresRow, showLegVisitTable && styles.countersScoresRowCompact]}
+            onLayout={(e) => {
+              const nextWidth = e.nativeEvent.layout.width;
+              if (nextWidth > 0 && nextWidth !== scoresRowWidth) {
+                setScoresRowWidth(nextWidth);
+              }
+            }}
+          >
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.throwerMarkerFloating,
+                {
+                  width: scoresRowWidth > 0 ? scoresRowWidth / 2 : '50%',
+                  transform: [{ translateX: throwerMarkerTranslateX }],
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="chevron-down"
+                size={scaleSize(56)}
+                color={colors.accent}
+                style={styles.throwerMarkerIcon}
+              />
+            </Animated.View>
             <View style={[styles.counterContainer, styles.counterContainerWithBorder]}>
+              <View style={styles.throwerMarkerRail} />
               <View style={[
                 styles.counterScoreStack,
                 showLegVisitTable && styles.counterScoreStackCompact,
@@ -656,7 +855,6 @@ const Counter = ({
                     styles.counterTextNoFlex,
                     showLegVisitTable && styles.counterTextCompact,
                     stableCounterText,
-                    currentPlayerIndex === 0 && styles.goldText,
                   ]}
                   numberOfLines={1}
                 />
@@ -664,6 +862,7 @@ const Counter = ({
               </View>
             </View>
             <View style={styles.counterContainer}>
+              <View style={styles.throwerMarkerRail} />
               <View style={[
                 styles.counterScoreStack,
                 showLegVisitTable && styles.counterScoreStackCompact,
@@ -677,7 +876,6 @@ const Counter = ({
                     styles.counterTextNoFlex,
                     showLegVisitTable && styles.counterTextCompact,
                     stableCounterText,
-                    currentPlayerIndex === 1 && styles.goldText,
                   ]}
                   numberOfLines={1}
                 />
@@ -721,11 +919,16 @@ const Counter = ({
 
   return (
     <View style={styles.container}>
+      <Text style={styles.multiRaceLabel}>{raceLabel}</Text>
       <View style={styles.multiListWrapper}>
         <ScrollView
           ref={multiScrollRef}
           style={styles.multiList}
           contentContainerStyle={styles.multiListContent}
+          onScroll={(e) => {
+            multiScrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
         >
           {players.map((p, i) => {
             const st = playerStates[i];
@@ -735,23 +938,36 @@ const Counter = ({
               style={[styles.multiRow, i === currentPlayerIndex && styles.multiRowActive]}
               onLayout={(e) => {
                 rowOffsetsRef.current[i] = e.nativeEvent.layout.y;
-                if (i === currentPlayerIndex && !isTwoPlayer && N >= 3) {
-                  const y = e.nativeEvent.layout.y;
-                  requestAnimationFrame(() => {
-                    multiScrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-                  });
-                }
               }}
             >
               <View style={styles.multiRowLeft}>
                 <Text style={styles.multiPlayerName} numberOfLines={1}>{p?.name ?? 'Gracz'}</Text>
-                <Text style={styles.multiDarts}>({st?.dartsThrown ?? 0})</Text>
+                <View style={styles.playerDartsRow}>
+                  <MaterialCommunityIcons
+                    name="bullseye-arrow"
+                    size={scaleSize(12)}
+                    color={i === currentPlayerIndex ? colors.accent : colors.textDim}
+                  />
+                  <Text
+                    style={[
+                      styles.playerDartsText,
+                      i === currentPlayerIndex && styles.playerDartsTextActive,
+                    ]}
+                  >
+                    {st?.dartsThrown ?? 0}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.multiLegsBadge}>
+                <Text style={styles.multiLegsBadgeText}>
+                  {matchScoreForDisplay(st, format)}
+                </Text>
               </View>
               <View style={styles.multiRowCenter}>
                 {renderLocalVisitRemaining(i, 'multi')}
                 <TickingScore
                   value={st?.score ?? 501}
-                  style={[styles.multiScore, i === currentPlayerIndex && styles.goldText]}
+                  style={styles.multiScore}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
@@ -767,10 +983,6 @@ const Counter = ({
                     </Text>
                   );
                 })()}
-                <Text style={styles.multiLegs}>
-                  {matchScoreForDisplay(st, format)} {unitLabel}
-                  {multiSet ? ` · ${legScoreInSetForDisplay(st)} legi` : ''}
-                </Text>
               </View>
               <View style={styles.multiRowRight}>
                 <Text style={styles.multiAvg}>ms: {hasAverage(st?.matchAverage) ? formatAverage(st.matchAverage) : '-'}</Text>
@@ -797,28 +1009,68 @@ const styles = StyleSheet.create({
   },
   resultContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingTop: 10,
-    paddingBottom: 10,
-    backgroundColor: colors.scrimMild,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: scaleSize(12),
+    paddingBottom: scaleSize(12),
+    paddingHorizontal: scaleSize(10),
+    marginHorizontal: scaleSize(10),
+    marginTop: scaleSize(4),
+    borderRadius: scaleSize(14),
+    backgroundColor: colors.bgElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: scaleSize(10),
   },
   player1Container: {
     flex: 1,
-    paddingLeft: 10
+    minWidth: 0,
+    paddingRight: scaleSize(4),
   },
   player2Container: {
     flex: 1,
-    paddingRight: 10,
-    alignItems: 'flex-end'
+    minWidth: 0,
+    paddingLeft: scaleSize(4),
+    alignItems: 'flex-end',
+  },
+  playerBlock: {
+    minWidth: 0,
+    width: '100%',
+    gap: scaleSize(3),
+  },
+  playerBlockRight: {
+    alignItems: 'flex-end',
   },
   playerText: {
     fontSize: playerNameFont,
+    fontWeight: '700',
     ...(counterBoost > 1 ? { lineHeight: Math.round(playerNameFont * 1.2) } : {}),
-    color: colors.textMuted
+    color: colors.textDim,
+  },
+  playerTextRight: {
+    textAlign: 'right',
+    width: '100%',
   },
   playerTextSwitchable: {
     color: colors.accent,
     textDecorationLine: 'underline',
+  },
+  playerDartsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(4),
+  },
+  playerDartsRowRight: {
+    justifyContent: 'flex-end',
+  },
+  playerDartsText: {
+    fontSize: scaleSize(12),
+    fontWeight: '700',
+    color: colors.textDim,
+    fontVariant: ['tabular-nums'],
+  },
+  playerDartsTextActive: {
+    color: colors.accent,
   },
   switchOpenerHint: {
     textAlign: 'center',
@@ -831,7 +1083,7 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingHorizontal: 6,
     marginTop: 4,
-    minHeight: 22,
+    minHeight: 40,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -839,7 +1091,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 16,
+    bottom: 12,
     paddingHorizontal: 8,
     alignItems: 'center',
     zIndex: 1,
@@ -848,14 +1100,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   visitDartsUnderScoreSpacer: {
-    minHeight: 22,
+    minHeight: 40,
     marginTop: 4,
   },
   visitDartsAccentText: {
-    fontSize: 17,
+    fontSize: scaleSize(17),
     color: PER_DART_ACCENT,
     fontWeight: '600',
     textAlign: 'center',
+    opacity: 0.92,
+  },
+  visitDartsSumText: {
+    marginTop: 2,
+    fontSize: scaleSize(24),
+    lineHeight: scaleSize(28),
+    color: PER_DART_ACCENT,
+    fontWeight: '800',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   visitDartsAccentTextRight: {
     textAlign: 'center',
@@ -865,7 +1127,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 4,
-    minHeight: 54,
+    minHeight: 72,
   },
   visitDartsColumnSpacer: {
     minHeight: 14,
@@ -876,48 +1138,81 @@ const styles = StyleSheet.create({
     color: PER_DART_ACCENT,
     fontWeight: '600',
     textAlign: 'center',
+    opacity: 0.92,
+  },
+  visitDartsColumnSumText: {
+    marginTop: 4,
+    fontSize: 16,
+    lineHeight: 20,
+    color: PER_DART_ACCENT,
+    fontWeight: '800',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   legsContainer: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 0,
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    paddingHorizontal: scaleSize(6),
+    gap: scaleSize(6),
   },
   legsCenterColumn: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 12,
+    paddingHorizontal: scaleSize(4),
+    minWidth: scaleSize(64),
   },
   legsText: {
-    marginLeft: 15,
-    marginRight: 15,
-    fontSize: 20,
-    color: colors.textSecondary
+    fontSize: scaleSize(14),
+    fontWeight: '600',
+    color: colors.textDim,
+    textTransform: 'lowercase',
+  },
+  legsRaceLabel: {
+    fontSize: scaleSize(10),
+    fontWeight: '800',
+    letterSpacing: 1.0,
+    color: colors.accent,
+    textAlign: 'center',
+    marginBottom: 2,
   },
   legsSetLabel: {
-    fontSize: 15,
+    fontSize: scaleSize(13),
     fontWeight: '700',
     letterSpacing: 0.8,
     color: colors.accent,
   },
+  multiRaceLabel: {
+    textAlign: 'center',
+    fontSize: scaleSize(11),
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    color: colors.accent,
+    paddingTop: scaleSize(6),
+    paddingBottom: scaleSize(2),
+  },
   legsInSetScore: {
     marginTop: 2,
-    fontSize: 32,
+    fontSize: scaleSize(28),
     fontWeight: '800',
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   legsSubText: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: scaleSize(12),
     color: colors.textFaint,
   },
   legsResultText: {
-    fontSize: 40,
+    fontSize: scaleSize(34),
     fontWeight: '800',
-    justifyContent: 'center',
     color: colors.text,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+    minWidth: scaleSize(28),
+    textAlign: 'center',
   },
   countersContainer: {
     flex: 1,
@@ -933,6 +1228,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
     minHeight: 0,
+    position: 'relative',
+    overflow: 'visible',
   },
   countersScoresRowCompact: {
     flexGrow: 0,
@@ -948,7 +1245,30 @@ const styles = StyleSheet.create({
     minWidth: 0,
     justifyContent: 'center',
     alignItems: 'stretch',
-    overflow: 'visible',
+    overflow: 'hidden',
+    backgroundColor: colors.bg,
+  },
+  throwerMarkerWrap: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    height: scaleSize(34),
+    marginBottom: scaleSize(-16),
+    zIndex: 2,
+  },
+  throwerMarkerFloating: {
+    position: 'absolute',
+    top: scaleSize(2),
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    height: scaleSize(34),
+    zIndex: 3,
+  },
+  throwerMarkerRail: {
+    height: scaleSize(22),
+  },
+  throwerMarkerIcon: {
+    marginBottom: scaleSize(-14),
   },
   counterScoreStack: {
     flex: 1,
@@ -978,19 +1298,21 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   localVisitRemainingText: {
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: scaleSize(26),
+    lineHeight: scaleSize(30),
     color: PER_DART_ACCENT,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
     textAlign: 'center',
+    opacity: 0.92,
   },
   localVisitRemainingTextMulti: {
-    fontSize: 30,
+    fontSize: scaleSize(20),
+    lineHeight: scaleSize(24),
     color: PER_DART_ACCENT,
     fontWeight: '700',
-    marginBottom: 2,
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+    opacity: 0.92,
   },
   counterTextNoFlex: {
     flex: 0,
@@ -1003,8 +1325,8 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   counterContainerWithBorder: {
-    borderRightWidth: 2,
-    borderColor: colors.scrimMild
+    borderRightWidth: 1,
+    borderColor: colors.borderSoft,
   },
   counterText: {
     fontSize: boostedSize(72),
@@ -1012,10 +1334,14 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     flex: 0,
     textAlignVertical: 'center',
-    color: colors.textMuted
+    fontWeight: '800',
+    letterSpacing: -1,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   goldText: {
-    color: colors.accent
+    color: colors.accent,
+    fontWeight: '800',
   },
   averagesContainer: {
     flex: 1,
@@ -1024,88 +1350,114 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.scrimMild
+    backgroundColor: colors.bgElevated,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
   averageText: {
-    paddingLeft: 5,
-    paddingRight: 5,
+    paddingLeft: 8,
+    paddingRight: 8,
     paddingTop: 10,
     paddingBottom: 10,
-    fontSize: 18,
-    color: colors.textMuted
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   scoreContainer: {
     flexDirection: 'row',
     alignItems: 'stretch',
+    marginHorizontal: 10,
+    marginBottom: 8,
+    padding: 8,
+    borderRadius: 14,
+    backgroundColor: colors.bgElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
   },
   score: {
     flex: 1.45,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: scaleSize(8),
     minWidth: 0,
+    // Stała wysokość = brak skoku placeholder↔cyfry; scaleSize rośnie na tablecie.
+    height: scaleSize(52),
+    borderRadius: scaleSize(10),
+    backgroundColor: colors.bgDeep,
   },
   scoreText: {
-    fontSize: 20,
-    paddingTop: 10,
-    paddingBottom: 10,
-    color: colors.textMuted,
+    fontSize: scaleSize(22),
+    lineHeight: scaleSize(26),
+    color: colors.textSecondary,
+    fontWeight: '700',
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+  scoreTextPlaceholder: {
+    fontSize: scaleSize(13),
+    lineHeight: scaleSize(26),
+    fontWeight: '600',
+    letterSpacing: 0.15,
+    color: colors.textDim,
   },
   actionButtonsRow: {
     flex: 1.75,
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 6,
-    paddingRight: 2,
   },
   remainingBtn: {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: 4,
-    backgroundColor: colors.scrimMild,
+    backgroundColor: colors.bgDeep,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 8,
+    borderColor: colors.border,
+    borderRadius: 10,
   },
   remainingText: {
-    fontSize: 15,
-    color: colors.textMuted
+    fontSize: scaleSize(14),
+    fontWeight: '700',
+    color: colors.textSecondary,
   },
   undoBtn: {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: 4,
-    backgroundColor: colors.scrimStrong,
+    backgroundColor: colors.bgDeep,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 8,
+    borderColor: colors.border,
+    borderRadius: 10,
   },
   undoText: {
-    fontSize: 15,
-    color: colors.textMuted
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textSecondary,
   },
   checkBtn: {
     flexGrow: 0,
     flexShrink: 0,
-    paddingHorizontal: 8,
-    backgroundColor: colors.scrimMild,
+    paddingHorizontal: 10,
+    backgroundColor: colors.successMuted,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 8,
+    borderColor: colors.success,
+    borderRadius: 10,
   },
   checkBtnDisabled: {
-    opacity: 0.45,
+    opacity: 0.4,
   },
   checkBtnText: {
-    fontSize: 15,
-    color: colors.textMuted,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.successBright,
   },
   waitingOverlay: {
     position: 'absolute',
@@ -1128,38 +1480,65 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   waitingText: {
-    fontSize: 15,
+    fontSize: 14,
+    fontWeight: '700',
     color: colors.textSecondary,
     textAlign: 'center',
     backgroundColor: colors.scrimHeavy,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.borderMuted,
   },
   matchFinishedText: {
     color: colors.successSoftText,
     backgroundColor: colors.successSoftBg,
+    borderColor: 'rgba(34,197,94,0.35)',
   },
   countContainer: {
-    width: '100%'
+    width: '100%',
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    gap: 6,
   },
   countRow: {
-    flexDirection: 'row'
+    flexDirection: 'row',
+    gap: 6,
   },
   countNumber: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: .5,
-    borderColor: colors.textMuted,
-    paddingTop: 15,
-    paddingBottom: 15
+    minHeight: 54,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.bgElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  countNumberAccent: {
+    backgroundColor: colors.accentMuted,
+    borderColor: colors.accentBorder,
+  },
+  countNumberMuted: {
+    backgroundColor: colors.bgDeep,
   },
   countNumberText: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: colors.textMuted
+    fontWeight: '800',
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  countNumberTextAccent: {
+    color: colors.accent,
+  },
+  countNumberTextMuted: {
+    color: colors.textDim,
+  },
+  padKeyPressed: {
+    opacity: 0.72,
   },
   multiListWrapper: {
     flex: 1,
@@ -1173,74 +1552,92 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 12,
   },
+  multiHelperSlot: {
+    height: scaleSize(24),
+    marginBottom: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   multiRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
-    backgroundColor: colors.scrimSoft,
-    marginBottom: 6,
-    borderRadius: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: colors.bgElevated,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   multiRowActive: {
-    borderLeftWidth: 4,
-    borderLeftColor: colors.accent,
+    borderColor: colors.accentBorder,
     backgroundColor: colors.accentMuted,
   },
   multiRowLeft: {
-    flex: 1,
+    flex: 1.15,
     minWidth: 0,
+    paddingRight: scaleSize(6),
+  },
+  multiLegsBadge: {
+    minWidth: scaleSize(36),
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(8),
+    marginRight: scaleSize(8),
+    borderRadius: scaleSize(10),
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  multiLegsBadgeText: {
+    color: colors.accent,
+    fontSize: scaleSize(20),
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.3,
   },
   multiRowCenter: {
     flex: 1,
     alignItems: 'center',
   },
   multiRowRight: {
-    flex: 0.8,
+    flex: 0.85,
     alignItems: 'flex-end',
   },
   multiPlayerName: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '600',
-  },
-  multiDarts: {
-    color: colors.textFaint,
-    fontSize: 12,
-    marginTop: 2,
+    fontWeight: '700',
   },
   multiScore: {
     fontSize: boostedSize(36, 0.7),
-    color: colors.textMuted,
-    fontWeight: 'bold',
+    color: colors.text,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   multiLastVisit: {
     marginTop: 2,
     color: colors.accent,
-    fontSize: 14,
-    fontWeight: '700',
-    minHeight: 18,
+    fontSize: scaleSize(18),
+    fontWeight: '800',
+    minHeight: scaleSize(22),
+    fontVariant: ['tabular-nums'],
   },
   multiLastVisitSpacer: {
     marginTop: 2,
     minHeight: 18,
   },
-  multiLegs: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 2,
-  },
   multiAvg: {
     color: colors.textFaint,
     fontSize: 12,
+    fontWeight: '600',
   },
   dartPad: {
     width: '100%',
-    paddingHorizontal: 4,
-    paddingBottom: 8,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
   },
   dartModRow: {
     flexDirection: 'row',
@@ -1262,91 +1659,93 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   dartZeroBtn: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderMuted,
-    borderRadius: 6,
-    backgroundColor: colors.scrimSoft,
-    minWidth: 48,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.bgElevated,
+    minWidth: 52,
   },
   dartZeroText: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '800',
   },
   dartModBtn: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 16,
-    borderWidth: 2,
-    borderColor: colors.borderMuted,
-    borderRadius: 8,
-    backgroundColor: colors.scrimMild,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.bgElevated,
   },
   dartModBtnActive: {
-    borderColor: colors.accent,
+    borderColor: colors.accentBorder,
     backgroundColor: colors.accentSoftStrong,
   },
   dartModText: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
   dartModTextActive: {
     color: colors.accent,
   },
   dartUndoBtn: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 12,
-    borderWidth: 2,
-    borderColor: colors.borderMuted,
-    borderRadius: 8,
-    backgroundColor: colors.scrimStrong,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.bgDeep,
   },
   dartUndoBtnDisabled: {
     opacity: 0.45,
   },
   dartUndoText: {
-    color: colors.textMuted,
-    fontSize: 16,
-    fontWeight: '600',
+    color: colors.textSecondary,
+    fontSize: 15,
+    fontWeight: '700',
   },
   dartNumbersRow: {
     flexDirection: 'row',
-    marginBottom: 4,
+    marginBottom: 6,
+    gap: 6,
   },
   dartNumBtn: {
     flex: 1,
-    margin: 2,
-    paddingVertical: 10,
+    paddingVertical: 12,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderMuted,
-    borderRadius: 6,
-    backgroundColor: colors.scrimSoft,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.bgElevated,
+    minHeight: 48,
   },
   dartBullBtn: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderMuted,
-    borderRadius: 6,
-    backgroundColor: colors.scrimSoft,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.bgElevated,
   },
   dartBullText: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '800',
   },
   dartNumText: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   dartBullBtnDisabled: {
     opacity: 0.4,

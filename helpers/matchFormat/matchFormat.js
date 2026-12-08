@@ -200,6 +200,21 @@ function dartLimitSuffix(format) {
 	return format?.dartLimit != null ? ` · max ${format.dartLimit} lotek` : '';
 }
 
+/**
+ * Skrót wyścigu w nagłówku scoringu (FIRST TO / BEST OF).
+ * Bez punktu startowego — remaining i tak go pokazuje.
+ */
+export function formatScoringRaceLabel(format) {
+	const f = normalizeMatchFormat(format);
+	if (!isSingleSetFormat(f)) {
+		return `FIRST TO ${f.setsToWinMatch}`;
+	}
+	if (f.winMode === 'best_of') {
+		return `BEST OF ${f.winLength}`;
+	}
+	return `FIRST TO ${f.legsToWinSet}`;
+}
+
 /** Dystans nad tarczą sędziowania: bez punktu startowego, licznik i tak go pokazuje. */
 export function formatScoringDistanceLabel(format) {
 	const f = normalizeMatchFormat(format);
@@ -223,10 +238,10 @@ export function formatScoringDistanceLabel(format) {
 	}
 	if (isSingleSetFormat(f)) {
 		if (f.winMode === 'best_of') {
-			return `best of ${f.winLength}${suffix}`;
+			return `BEST OF ${f.winLength}${suffix}`;
 		}
 
-		return `do ${f.legsToWinSet} legów${suffix}`;
+		return `FIRST TO ${f.legsToWinSet}${suffix}`;
 	}
 
 	return `${f.setsToWinMatch} sety · ${f.legsToWinSet} legi/set${suffix}`;

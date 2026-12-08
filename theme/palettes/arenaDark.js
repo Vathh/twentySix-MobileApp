@@ -61,7 +61,8 @@ export default {
 	borderSoft: 'rgba(255,255,255,0.08)',
 	borderStrong: 'rgba(255,255,255,0.28)',
 
-	perDartAccent: '#38BDF8',
+	/* Amber — spójny z Match Night; niebieski info zostaje w colors.info */
+	perDartAccent: '#F59E0B',
 
 	errorBannerBg: '#3F1515',
 	errorBannerText: '#FECACA',
