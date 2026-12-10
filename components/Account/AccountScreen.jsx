@@ -121,9 +121,18 @@ const AccountScreen = ({ navigation }) => {
 					<MenuRow
 						icon="lock-closed-outline"
 						title="Zmień hasło"
-						last
+						last={!(typeof __DEV__ !== 'undefined' && __DEV__)}
 						onPress={() => navigation.navigate('ChangePassword')}
 					/>
+					{typeof __DEV__ !== 'undefined' && __DEV__ ? (
+						<MenuRow
+							icon="map-outline"
+							title="Dev · Mapa ekranów"
+							hint="Podgląd i skok do widoków"
+							last
+							onPress={() => navigation.navigate('DevScreenMap')}
+						/>
+					) : null}
 				</View>
 
 				<View style={[styles.group, styles.logoutGroup]}>

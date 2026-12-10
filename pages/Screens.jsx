@@ -59,6 +59,7 @@ import ChangePasswordScreen from '../components/Account/ChangePasswordScreen';
 import DeleteAccountScreen from '../components/Account/DeleteAccountScreen';
 import BlockedUsersScreen from '../components/Account/BlockedUsersScreen';
 import FeedSettingsScreen from '../components/Account/FeedSettingsScreen';
+import DevScreenMapScreen from '../components/Dev/DevScreenMapScreen';
 import CompetitionsScreen from '../components/Competitions/CompetitionsScreen';
 import OrganizationsListScreen from '../components/Competitions/OrganizationsListScreen';
 import SeasonsListScreen from '../components/Competitions/SeasonsListScreen';
@@ -258,6 +259,13 @@ function KontoStack() {
 				component={FeedSettingsScreen}
 				options={{ title: 'Tablica' }}
 			/>
+			{typeof __DEV__ !== 'undefined' && __DEV__ ? (
+				<Stack.Screen
+					name="DevScreenMap"
+					component={DevScreenMapScreen}
+					options={{ title: 'Dev · Mapa ekranów' }}
+				/>
+			) : null}
 			<Stack.Screen name="CreateTournament" component={CreateTournamentScreen} options={{ title: 'Nowy turniej' }} />
 			{competitionManageScreens()}
 			<Stack.Screen name="TournamentSetup" component={TournamentSetupScreen} options={{ title: 'Start turnieju' }} />

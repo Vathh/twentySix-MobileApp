@@ -10,6 +10,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:game-scoring": "node helpers/gameScoring/__tests__/runTests.mjs",
+    "sync:screen-map": "node scripts/sync-screen-map.mjs",
     "lint": "eslint helpers --max-warnings 0"
   },
   "dependencies": {
