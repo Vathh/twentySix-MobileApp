@@ -32,6 +32,10 @@ export default {
 	info: '#38BDF8',
 	infoMuted: 'rgba(56,189,248,0.15)',
 
+	/* Byty — oznaczenia rodzajów (wspólne z web) */
+	entityOrganization: '#A78BFA',
+	entityOrganizationMuted: 'rgba(167,139,250,0.16)',
+
 	text: '#F4F4F5',
 	textSecondary: '#E8E8E8',
 	textMuted: '#C5C5C5',

@@ -57,9 +57,12 @@ function formatLeagueMeta(item) {
 
 const PREVIEW_COUNT = 3;
 
-const Section = ({ title, emptyText, items, onPress, onLeave, subtitle, icon }) => {
+const Section = ({ title, emptyText, items, onPress, onLeave, subtitle, icon, tone = 'accent' }) => {
 	const [shown, setShown] = useState(PREVIEW_COUNT);
 	const visible = items.slice(0, shown);
+	const toneColor = tone === 'organization' ? colors.entityOrganization : colors.accent;
+	const toneMuted =
+		tone === 'organization' ? colors.entityOrganizationMuted : colors.accentMuted;
 
 	return (
 	<View style={styles.section}>
@@ -77,8 +80,8 @@ const Section = ({ title, emptyText, items, onPress, onLeave, subtitle, icon }) 
 							onPress={() => onPress(item)}
 							style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
 						>
-							<View style={styles.rowIcon}>
-								<Ionicons name={icon} size={scaleSize(18)} color={colors.accent} />
+							<View style={[styles.rowIcon, { backgroundColor: toneMuted }]}>
+								<Ionicons name={icon} size={scaleSize(18)} color={toneColor} />
 							</View>
 							<View style={[styles.rowBody, !last && styles.rowBodyDivider]}>
 								<View style={styles.cardHeader}>
@@ -230,7 +233,7 @@ const MyCompetitionsScreen = ({ navigation }) => {
 		>
 			<View style={styles.form}>
 				<Text style={styles.lead}>
-					Turnieje, sezony, ligi i organizacje, w których grasz albo którymi zarządzasz.
+					Organizacje, ligi i niezakończone turnieje, w których grasz, masz zgłoszenie albo którymi zarządzasz.
 				</Text>
 				{error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -261,6 +264,7 @@ const MyCompetitionsScreen = ({ navigation }) => {
 				<Section
 					title="Organizacje"
 					icon="business-outline"
+					tone="organization"
 					emptyText="Nie jesteś powiązany z żadną organizacją."
 					items={organizations}
 					subtitle={(item) => item.description || 'Organizacja'}
